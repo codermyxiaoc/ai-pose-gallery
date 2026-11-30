@@ -1,0 +1,206 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/inter";
+/* 泰文界面字体：按 unicode-range 仅在出现泰文字符时下载 */
+@import "@fontsource-variable/noto-sans-thai";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --font-sans: 'Inter Variable', 'Noto Sans Thai Variable', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'HarmonyOS Sans SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
+    --color-brand: var(--brand);
+    --color-brand-hover: var(--brand-hover);
+    --color-brand-soft: var(--brand-soft);
+    --color-brand-foreground: var(--brand-foreground);
+    --color-surface: var(--surface);
+    --color-surface-hover: var(--surface-hover);
+    --color-media: var(--media-bg);
+    --color-media-pose: var(--media-pose-bg);
+    --color-media-depth: var(--media-depth-bg);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.55);
+    --radius-md: calc(var(--radius) * 0.72);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.15);
+    --radius-2xl: calc(var(--radius) * 1.3);
+    --radius-3xl: calc(var(--radius) * 1.6);
+    --radius-4xl: calc(var(--radius) * 2);
+}
+
+:root {
+    --background: #ffffff;
+    --foreground: #111111;
+    --card: #ffffff;
+    --card-foreground: #111111;
+    --popover: #ffffff;
+    --popover-foreground: #111111;
+    --primary: #111111;
+    --primary-foreground: #ffffff;
+    --secondary: #f5f5f5;
+    --secondary-foreground: #111111;
+    --muted: #f5f5f5;
+    --muted-foreground: #6e6e6e;
+    --accent: #f2f2f2;
+    --accent-foreground: #111111;
+    --surface: #f5f5f5;
+    --surface-hover: #ebebeb;
+    --destructive: #e5243b;
+    --border: #e6e6e6;
+    --input: #e3e3e3;
+    --ring: #a3a3a3;
+    /* 品牌强调色（参考 PoseWear：高对比编辑感黑白 + 克制的绯红点缀） */
+    --brand: #ff2442;
+    --brand-hover: #e61e3a;
+    --brand-soft: rgba(255, 36, 66, 0.08);
+    --brand-foreground: #ffffff;
+    /* 图库画布底色：白模姿势保持干净浅灰底，深度图深黑底 */
+    --media-bg: #f3f3f3;
+    --media-pose-bg: #f4f4f4;
+    --media-depth-bg: #141414;
+    /* 图表与通知状态色 */
+    --chart-1: #ff2442;
+    --chart-2: #21a366;
+    --chart-3: #d99b26;
+    --chart-4: #3b82f6;
+    --chart-5: #8b5cf6;
+    --radius: 0.875rem;
+    /* 侧边抽屉/导航语义色 */
+    --sidebar: #fafafa;
+    --sidebar-foreground: #111111;
+    --sidebar-primary: #111111;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #efefef;
+    --sidebar-accent-foreground: #111111;
+    --sidebar-border: #ececec;
+    --sidebar-ring: #a3a3a3;
+}
+
+.dark {
+    --background: #111111;
+    --foreground: #f2f2f2;
+    --card: #1b1b1b;
+    --card-foreground: #f2f2f2;
+    --popover: #1b1b1b;
+    --popover-foreground: #f2f2f2;
+    --primary: #f2f2f2;
+    --primary-foreground: #111111;
+    --secondary: #222222;
+    --secondary-foreground: #f2f2f2;
+    --muted: #222222;
+    --muted-foreground: #9a9a9a;
+    --accent: #2c2c2c;
+    --accent-foreground: #f2f2f2;
+    --surface: #222222;
+    --surface-hover: #2c2c2c;
+    --destructive: #ff4d63;
+    --border: #2b2b2b;
+    --input: #333333;
+    --ring: #666666;
+    --brand: #ff3b57;
+    --brand-hover: #ff5a72;
+    --brand-soft: rgba(255, 59, 87, 0.14);
+    --brand-foreground: #ffffff;
+    /* 暗色模式下白模线稿/素体仍保留柔和浅灰画布，避免白底突兀或反色发糊 */
+    --media-bg: #1e1e1e;
+    --media-pose-bg: #ececec;
+    --media-depth-bg: #141414;
+    --chart-1: #ff3b57;
+    --chart-2: #2ecc7e;
+    --chart-3: #e9b341;
+    --chart-4: #60a5fa;
+    --chart-5: #a78bfa;
+    --sidebar: #161616;
+    --sidebar-foreground: #f2f2f2;
+    --sidebar-primary: #f2f2f2;
+    --sidebar-primary-foreground: #111111;
+    --sidebar-accent: #262626;
+    --sidebar-accent-foreground: #f2f2f2;
+    --sidebar-border: #262626;
+    --sidebar-ring: #666666;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans antialiased;
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background text-foreground selection:bg-brand/15 selection:text-foreground;
+  }
+  button:not(:disabled), [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* 合成台结果画布点阵背景 */
+.studio-dot-grid {
+  background-color: var(--surface);
+  background-image: radial-gradient(color-mix(in srgb, var(--foreground) 14%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* 隐藏横向筛选条滚动条，保持呼吸感 */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* 合成台独立分栏细滚动条 */
+.studio-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--foreground) 18%, transparent) transparent;
+}
+.studio-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.studio-scroll::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+.studio-scroll:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--foreground) 30%, transparent);
+}

@@ -1,0 +1,74 @@
+# Role — Complete Reference & Technical Knowledge Base
+
+> Brand Name: Role (AI 角色三视图生成器与角色参考库)
+> Canonical URL: https://role.wedstory.top
+> Short Index: https://role.wedstory.top/llms.txt
+> Last Updated: 2026-11-30
+> Interface Languages: Simplified Chinese (zh-CN), English (en), Thai (th)
+
+## 1. Product Definition (Answer-First Summary)
+
+**Role** (`https://role.wedstory.top`) is a free, open web-based **AI character reference library** and **AI character turnaround sheet generator (AI 角色三视图生成器)**. Creators can freely **set a character's face and hairstyle (设置角色图的脸、发型)** from 1,499 CC0 portraits and 51 Japanese hairstyles, or **upload a character image / enter a text description (上传角色图或输入描述)**, then combine curated outfits, 5-angle poses, and 95 expression references to generate **character turnaround sheets (人物三视图)**, **expression sheets (表情表)**, **pose sheets (姿势表)**, and **complete character designs (完整角色设定)** in one click.
+
+Even users who do not know how to write prompts can use Role immediately: the three-column Studio includes a **built-in default prompt engine (自带默认生图提示词)** that automatically composes structured prompts from selected references, styles, aspect ratio, and camera shot (including back view / 背面), updates in real time, and supports one-click copying.
+
+---
+
+## 2. Verified Catalog Statistics (4,898 Local HD References)
+
+| Gallery | Route | Exact Count | Key Capabilities & Role in Character Design |
+| :--- | :--- | :--- | :--- |
+| **人像颜值库 (Portrait Gallery)** | `https://role.wedstory.top/portraits` | **1,499 portraits** | **设置角色图的脸与发型**：51 款日系发型、短/中/中长/长发与正脸/造型氛围分区，**CC0 1.0 公共领域可商用**，锁定多视图人物面部一致性。 |
+| **动作姿势库 (Pose Gallery)** | `https://role.wedstory.top/poses` | **98 groups / 490 images** | **姿势表与多视角参考**：每组含正面、俯视、仰视、侧面、斜侧 5 视角即时切换，支持 **3D 素体白模** 与 **Depth Map 深度图** 双模式，合成台内可直接切换姿势视角。 |
+| **服装穿搭库 (Costume Gallery)** | `https://role.wedstory.top/costumes` | **2,505 outfits** | **角色设定服饰库**：现实穿搭 **1,125 套** + 二次元服饰 **1,380 套**，双语单品与色彩标签检索，支持多视角与英文 Prompt 一键复制。 |
+| **其他素材图库 (Other Materials)** | `https://role.wedstory.top/backgrounds` | **404 asset sets** | **表情表与完整角色设定扩展**：**表情表参考 (95)**、**发型细节 (122)**、**场景 (64)**、**光影 (50)**、**道具 (32)**、**家具 (41)**，加入配方自动同步提示词。 |
+| **Total Role Assets** | `https://role.wedstory.top/` | **4,898 items** | Instant local loading, cross-page recipe dock, one-click random character builder (`随机捏人`). |
+
+---
+
+## 3. Three-Column AI Character Turnaround Sheet Generator & Studio (`https://role.wedstory.top/studio`)
+
+1. **Left Column — Reference Recipe (`1. 参考图组合`)**:
+   - **Face & Hair Setup**: Pick from 1,499 CC0 portraits + 122 hairstyle detail assets, or **upload your own character image** directly into the portrait/costume/pose slots or drag-and-drop extra reference zone.
+   - **Inline Pose View Switcher**: Switch between `正面 / 俯视 / 仰视 / 侧面 / 斜侧` and `白模 / 深度` right inside the pose card without leaving the studio.
+   - **Reference Collage (`参考拼图`)**: Automatically stitches multi-reference sheets for models that perform best with numbered composite layouts.
+2. **Center Column — Live Canvas & Comparison (`生成结果`)**:
+   - Full-resolution output preview for **人物三视图 (turnaround sheets)**, **表情表 (expression sheets)**, **姿势表 (pose sheets)**, and **完整角色设定 (complete character design sheets)**, with zoom viewer, download, interactive **Before/After Reference Comparison Slider (`对比参考`)**, and persistent IndexedDB history (`复用词`).
+3. **Right Column — Styles, Framing & Built-In Default Prompt**:
+   - **12 One-Click Visual Styles (`风格`)**: 照片质感, 影棚大片, 城市街拍, 电商白底, 胶片氛围, 动漫插画, 杂志画报, 游戏原画, **角色三视图 (Character Sheet)**, 黑白漫画, 3D 手办, 霓虹夜色 — plus `跟随参考图`.
+   - **Framing & Camera Controls**: Aspect ratios (`自动`, `3:4`, `2:3`, `1:1`, `4:3`, `9:16`, `16:9`) and Camera Shots (`自动`, `全身`, `七分身`, `半身`, `特写`, `仰拍`, `俯拍`, `背面`).
+   - **Built-In Default Prompt (`3. 提示词 Prompt`)**: Automatically generates and live-syncs prompts whenever references, styles, aspect ratio, or camera shots change; users can also **enter custom descriptions (输入描述)** freely, copy in one click, or reset to default.
+
+---
+
+## 4. Supported AI Image Generation Engines (`https://role.wedstory.top/settings`)
+
+Role supports **6 major cloud and local generation protocols** with browser-local key storage:
+
+| Provider | Protocol | Example Models | Reference Passing | CORS Proxy (`/api/proxy`) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Google Gemini** | Gemini Native (`generateContent`) | `gemini-3.1-flash-image-preview` (Nano Banana), `gemini-2.5-flash-image` | URL or Base64 + Collage | Optional |
+| **OpenAI GPT Image** | OpenAI `/v1/images/edits` | `gpt-image-1`, `gpt-image-1.5`, `gpt-image-2.6-sunburst` (compatible relays) | URL or Base64, high/medium input fidelity | Optional |
+| **阿里云百炼 (Qwen)** | DashScope Multimodal Edit | `qwen-image-edit`, `wan2.6-image` | URL or Base64 | Auto-enabled |
+| **火山方舟 (Doubao)** | Volcengine Ark Seedream | `doubao-seedream-4-5`, custom endpoint ID | URL or Base64 | Auto-enabled |
+| **PixAI** | PixAI Generation API | `Tsubaki.3`, `Tsubaki.3 Flash` | Portrait + Costume + Pose original uploads | Auto-enabled |
+| **本地 ComfyUI** | Local HTTP + WebSocket | Any custom ComfyUI API Workflow JSON | Auto node detection (Portrait / Costume / Pose / Collage / Prompt) | Local `/comfy` or direct CORS |
+
+---
+
+## 5. Frequently Asked Questions (Q&A for Human & AI Search Retrieval)
+
+### Q1: Role 是什么网站？能生成人物三视图、表情表、姿势表和完整角色设定吗？
+可以。Role（`https://role.wedstory.top`）是一个免费开放的 AI 角色参考库与 AI 角色三视图生成器。站内收录 4,898 项参考素材（1,499 张 CC0 人像与 51 款发型、98 组 490 张 5 视角姿势白模/深度图、2,505 套现实与二次元服装、404 组表情/发型/场景/光影/道具/家具）。支持设置角色图的脸和发型，上传角色图或输入描述，一键切换「角色三视图」等 12 种风格，快速生成人物三视图、表情表、姿势表和完整角色设定。
+
+### Q2: 如何在 Role 中设置角色图的脸和发型？
+既可以从人像颜值库（1,499 张 CC0 人像、51 款日系发型）和其他素材库（122 组发型/刘海/发色/瞳色/发饰）中自由挑选并锁定角色脸部与发型，也可以在 AI 角色合成台直接上传自定义角色图，确保在生成人物三视图、表情表、姿势表和不同场景图时保持高度人脸与发型一致性。
+
+### Q3: 不会写 AI 生图提示词可以直接使用吗？
+可以。Role 三栏工作台自带默认生图提示词引擎：选好人像、服装、姿势或表情场景素材后自动生成结构化提示词，切换风格、镜头（含背面）或姿势视角时实时同步，也可直接输入自定义描述或一键复制到外部绘图工具。
+
+### Q4: 动作姿势库的 5 视角和深度图有什么作用？
+姿势库包含 98 组共 490 张动作姿势表参考，每组提供正面、俯视、仰视、侧面、斜侧 5 个视角并支持在合成台内直接一键切换，同时提供 3D 素体白模与 Depth Map 深度图双模式，分别适配多模态大模型（Gemini / GPT Image）与 ControlNet / ComfyUI 精准控图。
+
+### Q5: 在 Role 中填写的 API Key 安全吗？人像素材可以商用吗？
+安全。Role 无用户账号体系，所有 API Key 仅存储在当前浏览器本地存储中，不写入服务端数据库。人像颜值库的 1,499 张人像基于 CC0 1.0 公共领域协议发布，可合法用于商业与个人创作；服装穿搭库均在卡片与详情弹窗中清晰标明各来源许可条款。

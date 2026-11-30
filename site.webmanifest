@@ -1,0 +1,12 @@
+{
+  "name": "Role｜AI 角色三视图生成器与角色参考库",
+  "short_name": "Role",
+  "description": "设置角色图的脸、发型，上传角色图或输入描述，一键生成人物三视图、表情表、姿势表和完整角色设定，收录 4,898 项参考素材并自带默认提示词。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ff2442",
+  "lang": "zh-CN",
+  "categories": ["design", "graphics", "photo", "productivity"]
+}
