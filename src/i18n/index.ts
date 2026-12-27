@@ -4,7 +4,7 @@
 // - 发给图像模型的提示词始终使用原始数据，不受界面语言影响。
 import { createElement, Fragment, useSyncExternalStore, type ReactNode } from 'react'
 import { catalogUrl } from '@/api/catalogUrl'
-import type { CostumeItem, PortraitItem, PoseGroup, PoseItem } from '@/types/gallery'
+import type { CharacterCardItem, CostumeItem, PortraitItem, PoseGroup, PoseItem } from '@/types/gallery'
 
 export const LANGS = ['zh', 'en', 'th'] as const
 export type Lang = (typeof LANGS)[number]
@@ -14,11 +14,19 @@ export const LANG_LABELS: Record<Lang, string> = { zh: '中文', en: 'English', 
 const HTML_LANG: Record<Lang, string> = { zh: 'zh-CN', en: 'en', th: 'th' }
 
 type Dict = Record<string, string>
+export interface CharacterLabels {
+  name: string
+  title: string
+  hair: string
+  summary: string
+}
+
 export interface DataLabels {
   /** 姿势名称，key 为去掉角度后缀的姿势 id */
   poses: Dict
   /** 服装名称，key 为服装 id */
   costumes: Dict
+  characters: Record<string, CharacterLabels>
   /** 分类、体系、角度、标签、发长、发型等词条，key 为原中文词条 */
   terms: Dict
 }
@@ -29,7 +37,7 @@ interface State {
   data: DataLabels
 }
 
-const EMPTY: DataLabels = { poses: {}, costumes: {}, terms: {} }
+const EMPTY: DataLabels = { poses: {}, costumes: {}, characters: {}, terms: {} }
 let state: State = { lang: DEFAULT_LANG, ui: {}, data: EMPTY }
 const listeners = new Set<() => void>()
 
@@ -54,24 +62,47 @@ function storedLang(): Lang | null {
   }
 }
 
-async function loadJson(file: string): Promise<Dict> {
+async function loadJson<T extends object = Dict>(file: string): Promise<T> {
   try {
     const res = await fetch(catalogUrl(file))
-    return res.ok ? ((await res.json()) as Dict) : {}
+    return res.ok ? ((await res.json()) as T) : {} as T
   } catch {
-    return {}
+    return {} as T
   }
+}
+
+type CharacterResources = Pick<DataLabels, 'characters' | 'terms'>
+const characterResources = new Map<Lang, Promise<CharacterResources>>()
+
+function loadCharacterResources(lang: 'en' | 'th'): Promise<CharacterResources> {
+  const cached = characterResources.get(lang)
+  if (cached) return cached
+  const pending = Promise.all([
+    loadJson<DataLabels['characters']>(`i18n/${lang}/characters.json`),
+    loadJson(`i18n/${lang}/terms.json`),
+  ]).then(([characters, terms]) => {
+    if (!Object.keys(characters).length || !Object.keys(terms).length) characterResources.delete(lang)
+    return { characters, terms }
+  })
+  characterResources.set(lang, pending)
+  return pending
+}
+
+export const loadEnCharacterPromptData = () => loadCharacterResources('en')
+
+export async function loadCharacterSearchLabels() {
+  return Promise.all([loadCharacterResources('en'), loadCharacterResources('th')])
 }
 
 async function loadResources(lang: Lang): Promise<Pick<State, 'ui' | 'data'>> {
   if (lang === 'zh') return { ui: {}, data: EMPTY }
-  const [ui, poses, costumes, terms] = await Promise.all([
+  const [ui, poses, costumes, characterData] = await Promise.all([
     (lang === 'en' ? import('./locales/en') : import('./locales/th')).then((m) => m.default as Dict),
     loadJson(`i18n/${lang}/poses.json`),
     loadJson(`i18n/${lang}/costumes.json`),
-    loadJson(`i18n/${lang}/terms.json`),
+    loadCharacterResources(lang),
   ])
-  return { ui, data: { poses, costumes, terms } }
+  return { ui, data: { poses, costumes, ...characterData } }
 }
 
 function apply(lang: Lang, res: Pick<State, 'ui' | 'data'>) {
@@ -137,6 +168,31 @@ export function poseName(item: PoseItem | PoseGroup): string {
 
 export function costumeName(item: CostumeItem): string {
   return state.data.costumes[item.id] || item.服装名称
+}
+
+export function characterName(item: CharacterCardItem): string {
+  return state.data.characters[item.id]?.name || item.姓名
+}
+
+export function characterTitle(item: CharacterCardItem): string {
+  return state.data.characters[item.id]?.title || item.标题
+}
+
+export function characterHair(item: CharacterCardItem): string {
+  return state.data.characters[item.id]?.hair || item.发型
+}
+
+export function characterSummary(item: CharacterCardItem): string {
+  return state.data.characters[item.id]?.summary || item.穿搭摘要
+}
+
+export function characterSearchText(item: CharacterCardItem, translations: CharacterResources[] = [state.data]): string {
+  const terms = [item.分类, item.画风, item.性别, ...item.标签, ...item.色卡]
+  const labels = translations.flatMap((data) => [
+    ...Object.values(data.characters[item.id] ?? {}),
+    ...terms.map((key) => data.terms[key]),
+  ])
+  return [item.检索, item.年龄, item.身高, ...item.色卡, ...labels].join(' ').toLowerCase()
 }
 
 export function portraitStyle(item: PortraitItem): string {

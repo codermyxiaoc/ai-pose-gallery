@@ -2,7 +2,7 @@ import { generateWithPixAi, PIXAI_MODELS, type PixAiTaskHandle, type PreparedPix
 import type { ApiConfig, ExtraReferenceImage, ImageProviderId, RecipeState } from '@/types/gallery'
 import { getGptInputFidelity } from '@/lib/gptImageCapabilities'
 import { applyWorkflowOverrides, getWorkflowImages, validateReferenceCombinations, workflowIdentity, type ComfyObjectInfo } from '@/lib/comfyWorkflowParameters'
-import { poseImagePath, referenceImageUrl } from '@/lib/recipeImages'
+import { effectiveRecipe, poseImagePath, referenceImageUrl } from '@/lib/recipeImages'
 import qwen2509ThreeImageWorkflow from '@/workflows/qwen_image_edit_2509_3img.api.json'
 
 export interface ProviderModelOption {
@@ -290,12 +290,14 @@ function buildMaterialClause(extra: ExtraReferenceImage, imgIdx: number, portrai
   }
 }
 
-export function usesBackgroundSheet(recipe: RecipeState, config: ApiConfig): boolean {
-  if (!recipe.background && !recipe.extraImages?.some((extra) => extra.materialType)) return false
+export function usesBackgroundSheet(input: RecipeState, config: ApiConfig): boolean {
+  const recipe = effectiveRecipe(input)
+  const hasMaterials = Boolean(recipe.background || recipe.extraImages?.some((extra) => extra.materialType))
+  if (!hasMaterials && !recipe.character) return false
   const provider = config.activeProvider
-  if (provider === 'comfyui') return true
+  if (provider === 'comfyui') return hasMaterials
   if (provider === 'pixai') return false
-  const total = [recipe.portrait, recipe.costume, recipe.pose, recipe.background].filter(Boolean).length
+  const total = [recipe.character, recipe.portrait, recipe.costume, recipe.pose, recipe.background].filter(Boolean).length
     + (recipe.extraImages?.length || 0) + Number(config.sendStitchedSheet)
   const endpoint = config.providers[provider]
   const model = endpoint.model === 'custom' ? endpoint.customModel : endpoint.model
@@ -307,6 +309,9 @@ export function usesBackgroundSheet(recipe: RecipeState, config: ApiConfig): boo
 export function backgroundReferenceIssue(recipe: RecipeState, config: ApiConfig): string | null {
   const hasMaterials = recipe.extraImages?.some((extra) => extra.materialType)
   if (!recipe.background && !hasMaterials) return null
+  if (config.activeProvider === 'pixai' && recipe.mode === 'character') {
+    return 'PixAI 角色卡模式只接收角色卡、可选换装和姿势。请移除背景及其他素材，或切换生成服务。'
+  }
   if (config.activeProvider === 'pixai') return hasMaterials
     ? 'PixAI 仅接收人像、服装和姿势。请移除其他素材或切换生成服务。'
     : 'PixAI 仅接收人像、服装和姿势。请移除背景，或切换生成服务。'
@@ -320,10 +325,13 @@ export function backgroundReferenceIssue(recipe: RecipeState, config: ApiConfig)
   return null
 }
 
-export function buildRecipePrompt(recipe: RecipeState, stylePreset = 'realistic', workflowImages: ExtraReferenceImage[] = [], config?: ApiConfig): string {
+export function buildRecipePrompt(input: RecipeState, stylePreset = 'realistic', workflowImages: ExtraReferenceImage[] = [], config?: ApiConfig): string {
+  const recipe = effectiveRecipe(input)
+  if (recipe.mode === 'character' && !recipe.character) return '请先选择或上传角色卡。'
   const styleInfo = STYLE_PRESETS[stylePreset] ?? STYLE_PRESETS.realistic
   const isPhoto = PHOTO_STYLES.has(stylePreset)
-  const faceless = !recipe.portrait && !workflowImages.some((image) => image.role === 'character_sheet') && Boolean(recipe.costume && recipe.pose)
+  const turnaround = stylePreset === 'concept_sheet'
+  const faceless = !recipe.character && !recipe.portrait && !workflowImages.some((image) => image.role === 'character_sheet') && Boolean(recipe.costume && recipe.pose)
   const clauses: string[] = []
   let idx = 1
   let portraitIdx = 0
@@ -334,6 +342,7 @@ export function buildRecipePrompt(recipe: RecipeState, stylePreset = 'realistic'
   const extraStartIdx =
     1 +
     workflowImages.filter((image) => image.role === 'character_sheet').length +
+    Number(Boolean(recipe.character)) +
     Number(Boolean(recipe.portrait)) +
     Number(Boolean(recipe.costume)) +
     Number(Boolean(recipe.pose)) +
@@ -368,10 +377,27 @@ export function buildRecipePrompt(recipe: RecipeState, stylePreset = 'realistic'
   const overridesLight = lightIdxs.length > 0
 
   workflowImages.filter((image) => image.role === 'character_sheet').forEach(() => {
-    clauses.push('• 角色设定参考：提供的设定集展示同一角色的多个视角与细节，不是多个不同人物。保持角色的脸型、五官、发型、发色、肤色及服装配饰一致；只把它作为角色参考，成品布局遵循当前工作流的输出设置。')
+    clauses.push(recipe.character
+      ? `• 工作流角色设定参考：图${idx}只用于补充细节，角色身份与穿搭以下方角色设定卡和换装要求为准。`
+      : '• 角色设定参考：提供的设定集展示同一角色的多个视角与细节，不是多个不同人物。保持角色的脸型、五官、发型、发色、肤色及服装配饰一致；只把它作为角色参考，成品布局遵循当前工作流的输出设置。')
     idx++
   })
 
+  if (recipe.character) {
+    portraitIdx = idx
+    const card = recipe.character
+    // Catalog titles describe the original outfit and can conflict with a swap.
+    const name = card.source === 'upload' ? '' : `（${recipe.costume ? card.姓名 : `${card.姓名} · ${card.标题}`}）`
+    const keep = ['脸型', '五官', '肤色', '身材比例']
+    if (!overridesHairStyle) keep.push(overridesBangs ? '发型轮廓（不含刘海）' : '发型')
+    if (!overridesHairColor) keep.push('发色')
+    const outfit = recipe.costume
+      ? '服装改穿下方服装参考图中的整套穿搭。'
+      : '保持整套服装、鞋袜与配饰完全一致。'
+    const layout = turnaround ? '按目标三视图版式重新排列。' : '仅生成一张完整的单人图。'
+    clauses.push(`• 角色设定卡：图${idx}${name}中的不同视角与细节均属于同一位角色。严格保持其${keep.join('、')}一致。${outfit}不要复制角色卡的网格排版、边框、色卡、拆解图或文字标签。${layout}`)
+    idx++
+  }
   if (recipe.portrait) {
     portraitIdx = idx
     const hairDesc =
@@ -420,14 +446,17 @@ export function buildRecipePrompt(recipe: RecipeState, stylePreset = 'realistic'
     idx++
   }
   if (recipe.pose) {
-    const wear = costumeIdx ? `，穿着图${costumeIdx}的服装` : ''
+    const wear = costumeIdx ? `，穿着图${costumeIdx}的服装`
+      : recipe.character ? `，穿着图${portraitIdx}角色设定卡中的完整服装与配饰` : ''
     const body = isPhoto
       ? `最终画面中的人物是真人，皮肤真实自然${wear}`
       : `人物的肤色与质感按风格要求呈现${wear}`
     clauses.push(
-      recipe.pose.source === 'upload'
-        ? `• 姿势：按照图${idx}中的人物动作和镜头角度摆姿势；仅参考姿势与构图，不复制图${idx}人物的外观与服装，${body}。`
-        : `• 姿势：按照图${idx}中人体模型的动作和镜头角度摆姿势（${recipe.pose.姿势名称}，${recipe.pose.角度}）；图${idx}只是动作示意，${body}。`
+      turnaround
+        ? `• 姿势：图${idx}只提供动作参考，保持同一姿势分别展示正面、侧面和背面${wear}。忽略参考图的镜头角度、人物外观和服装。`
+        : recipe.pose.source === 'upload'
+          ? `• 姿势：按照图${idx}中的人物动作和镜头角度摆姿势；仅参考姿势与构图，不复制图${idx}人物的外观与服装，${body}。`
+          : `• 姿势：按照图${idx}中人体模型的动作和镜头角度摆姿势（${recipe.pose.姿势名称}，${recipe.pose.角度}）；图${idx}只是动作示意，${body}。`
     )
     idx++
   }
@@ -447,7 +476,7 @@ export function buildRecipePrompt(recipe: RecipeState, stylePreset = 'realistic'
     idx++
   }
 
-  const shotInfo = CAMERA_SHOTS.find((item) => item.id === config?.cameraShot)
+  const shotInfo = turnaround ? undefined : CAMERA_SHOTS.find((item) => item.id === config?.cameraShot)
   const ratioValue = config?.quickAspectRatio && config.quickAspectRatio !== 'auto' ? config.quickAspectRatio : ''
 
   if (clauses.length === 0) {
@@ -458,12 +487,16 @@ export function buildRecipePrompt(recipe: RecipeState, stylePreset = 'realistic'
     return emptyLines.join('\n')
   }
 
+  const target = turnaround ? '角色三视图' : faceless ? '人物穿搭展示图' : isPhoto ? '真实人物照片' : '人物图像'
   const lines = [
-    `请根据${workflowImages.some((image) => image.role === 'character_sheet') ? '提供的角色设定参考' : `提供的 ${idx - 1} 张参考图`}，生成一张完整的${faceless ? '人物穿搭展示图' : isPhoto ? '真实人物照片' : '人物图像'}：`,
+    `请根据${workflowImages.some((image) => image.role === 'character_sheet') ? '提供的角色设定参考' : `提供的 ${idx - 1} 张参考图`}，生成一张完整的${target}：`,
     ...clauses,
   ]
+  if (turnaround) {
+    lines.push('• 版式：同一位角色、同一套造型，从左到右依次为正面、侧面和背面。三幅均为等比例全身正交视图，头顶与脚底对齐，画面不裁切。')
+  }
   if (config && usesBackgroundSheet(recipe, config)) {
-    lines.unshift('参考拼图内已标注图号和用途，请按各栏内容合成一个连续场景。')
+    lines.unshift(turnaround ? '参考拼图内已标注图号和用途，请按下述版式重绘三视图。' : '参考拼图内已标注图号和用途，请按各栏内容合成一个连续场景。')
   }
   if (styleInfo.prompt) {
     const styleOverrides: string[] = []
@@ -518,10 +551,22 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   })
 }
 
-export async function stitchRecipeCanvas(recipe: RecipeState): Promise<string> {
+export async function stitchRecipeCanvas(input: RecipeState, workflowImages: ExtraReferenceImage[] = []): Promise<string> {
+  const recipe = effectiveRecipe(input)
   const list: Array<{ tag: string; sub: string; src: string }> = []
   let idx = 1
 
+  for (const image of workflowImages.filter((item) => item.role === 'character_sheet')) {
+    list.push({ tag: `图${idx++} · 角色设定参考`, sub: image.name, src: image.url })
+  }
+  const cardIndex = recipe.character ? list.length : -1
+  if (recipe.character) {
+    list.push({
+      tag: `图${idx++} · 角色卡`,
+      sub: recipe.character.source === 'upload' || recipe.costume ? recipe.character.姓名 : `${recipe.character.姓名} · ${recipe.character.标题}`,
+      src: recipe.character.原图 || recipe.character.缩略图,
+    })
+  }
   if (recipe.portrait) {
     list.push({
       tag: `图${idx++} · 人像`,
@@ -546,6 +591,9 @@ export async function stitchRecipeCanvas(recipe: RecipeState): Promise<string> {
   if (recipe.background) {
     list.push({ tag: `图${idx++} · 背景`, sub: recipe.background.name, src: recipe.background.image })
   }
+  for (const image of workflowImages.filter((item) => item.role !== 'character_sheet')) {
+    list.push({ tag: `图${idx++} · 工作流参考`, sub: image.name, src: image.url })
+  }
   for (const extra of recipe.extraImages || []) {
     list.push({
       tag: `图${idx++} · 附加`,
@@ -559,14 +607,18 @@ export async function stitchRecipeCanvas(recipe: RecipeState): Promise<string> {
   }
 
   const imgs = await Promise.all(list.map((x) => loadImage(x.src)))
-  const cardW = 480
+  const cellW = 480
   const cardH = 640
   const pad = 20
   const headH = 62
   const canvas = document.createElement('canvas')
-  const columns = recipe.background || recipe.extraImages?.length ? Math.ceil(Math.sqrt(list.length)) : list.length
-  const rows = Math.ceil(list.length / columns)
-  canvas.width = columns * cardW + (columns + 1) * pad
+  // A landscape card spans two cells. Leave the other slots at portrait width.
+  const wide = cardIndex >= 0 && imgs[cardIndex].width > imgs[cardIndex].height
+  const cells = list.length + Number(wide)
+  const columns = recipe.background || recipe.extraImages?.length || workflowImages.length ? Math.ceil(Math.sqrt(cells)) : cells
+  const wrap = wide && cardIndex % columns === columns - 1
+  const rows = Math.ceil((cells + Number(wrap)) / columns)
+  canvas.width = columns * cellW + (columns + 1) * pad
   canvas.height = rows * (cardH + headH + pad) + pad
   const ctx = canvas.getContext('2d')!
 
@@ -574,8 +626,10 @@ export async function stitchRecipeCanvas(recipe: RecipeState): Promise<string> {
   ctx.fillRect(0, 0, canvas.width, canvas.height)
 
   imgs.forEach((img, i) => {
-    const x = pad + (i % columns) * (cardW + pad)
-    const y = pad + Math.floor(i / columns) * (cardH + headH + pad)
+    const cell = i + Number(wide && i > cardIndex) + Number(wrap && i >= cardIndex)
+    const cardW = wide && i === cardIndex ? cellW * 2 + pad : cellW
+    const x = pad + (cell % columns) * (cellW + pad)
+    const y = pad + Math.floor(cell / columns) * (cardH + headH + pad)
     ctx.fillStyle = '#1e222b'
     ctx.fillRect(x, y, cardW, cardH + headH)
     ctx.fillStyle = '#f4f5f7'
@@ -600,7 +654,7 @@ export async function stitchRecipeCanvas(recipe: RecipeState): Promise<string> {
 
 // 将本地相对路径自动解析为公网可访问的 HTTPS URL
 // - 若当前站点已部署在公网 HTTPS 域名，优先使用当前站点 URL
-// - 若在 localhost 本地开发，自动映射为三大图库对应的 Cloudflare Pages 公网源站 CDN URL
+// - 若在 localhost 本地开发，自动映射为对应图库的公网源站 URL
 export function toPublicHttpsUrl(src: string): string {
   if (/^https?:\/\//i.test(src) || src.startsWith('data:')) return src
   const clean = src.replace(/^\/+/, '')
@@ -613,7 +667,9 @@ export function toPublicHttpsUrl(src: string): string {
     return `${window.location.origin}/${clean}`
   }
 
-  // 本地开发态自动映射为源站 Cloudflare Pages 公网 HTTPS 地址，方便云端生图接口直接拉取
+  if (clean.startsWith('img/character/') || clean.startsWith('thumbs/character/')) {
+    return `https://ai-pose-gallery.anhao.app/${clean}`
+  }
   if (clean.startsWith('img/portrait/')) {
     const filename = clean.slice('img/portrait/'.length).replace(/\.webp$/i, '.png')
     return `https://ai-portrait-gallery.pages.dev/img/${filename}`
@@ -635,10 +691,10 @@ export function toPublicHttpsUrl(src: string): string {
   return `https://ai-pose-gallery.pages.dev/${clean}`
 }
 
-async function srcToPngDataUrl(src: string): Promise<string> {
+export async function srcToPngDataUrl(src: string): Promise<string> {
   if (src.startsWith('data:image/')) return src
   const img = await loadImage(src)
-  const maxSide = 1024
+  const maxSide = /^\/?img\/character\//.test(src) ? 1536 : 1024
   const scale = Math.min(1, maxSide / Math.max(img.width, img.height))
   const c = document.createElement('canvas')
   c.width = Math.round(img.width * scale)
@@ -647,7 +703,7 @@ async function srcToPngDataUrl(src: string): Promise<string> {
   return c.toDataURL('image/png')
 }
 
-function dataUrlToBlob(dataUrl: string): Blob {
+export function dataUrlToBlob(dataUrl: string): Blob {
   const [head, b64] = dataUrl.split(',')
   const mime = head.match(/:(.*?);/)?.[1] || 'image/png'
   const bin = atob(b64)
@@ -656,7 +712,7 @@ function dataUrlToBlob(dataUrl: string): Blob {
   return new Blob([arr], { type: mime })
 }
 
-async function smartFetch(
+export async function smartFetch(
   targetUrl: string,
   init: RequestInit,
   useProxy: boolean
@@ -673,7 +729,7 @@ async function smartFetch(
   })
 }
 
-function extractUniversalImage(json: any): string | null {
+export function extractUniversalImage(json: any): string | null {
   // 1. OpenAI / Doubao Seedream standard: data[0].b64_json or data[0].url
   if (json?.data?.[0]?.b64_json) return `data:image/png;base64,${json.data[0].b64_json}`
   if (json?.data?.[0]?.url) return json.data[0].url
@@ -1647,6 +1703,43 @@ async function generateWithComfyUi(params: {
   if (!parsedInfo.valid) {
     throw new Error(`[ComfyUI] ${parsedInfo.error || '工作流 JSON 无效'}`)
   }
+  const slotUploads: Array<{ nodeId: string; src: string | null; prefix: string; label: string }> = [
+    {
+      nodeId: cp.portraitNodeId,
+      src: recipe.character?.原图 || recipe.character?.缩略图 || recipe.portrait?.原图 || recipe.portrait?.缩略图 || null,
+      prefix: recipe.character ? 'studio_character' : 'studio_portrait',
+      label: recipe.character ? '角色卡' : '人像',
+    },
+    {
+      nodeId: cp.costumeNodeId,
+      src: recipe.costume ? recipe.costume.预览图 || recipe.costume.原图 || recipe.costume.缩略图 : null,
+      prefix: 'studio_costume',
+      label: '服装',
+    },
+    {
+      nodeId: cp.poseNodeId,
+      src: recipe.pose ? poseImagePath(recipe.pose) : null,
+      prefix: 'studio_pose',
+      label: '姿势',
+    },
+  ]
+  if (recipe.character) {
+    const slots = [...slotUploads.map((slot) => slot.nodeId), cp.stitchedNodeId]
+    const bound = slots.filter((id) => id && id !== 'none')
+    if (new Set(bound).size !== bound.length) {
+      throw new Error('[ComfyUI] 角色卡、服装、姿势和拼图不能共用同一个图像节点，请分别绑定。')
+    }
+    const costumeNode = parsedInfo.imageNodes.find((node) => node.id === cp.costumeNodeId)
+    if (!recipe.costume && costumeNode && costumeNode.emptyValue === undefined) {
+      throw new Error('[ComfyUI] 此工作流需要服装参考图。要保留角色卡原装，请切换到双图姿态迁移工作流。')
+    }
+    if (!parsedInfo.imageNodes.some((node) => node.id === cp.stitchedNodeId)) {
+      const unbound = slotUploads.filter((slot) => slot.src && (!slot.nodeId || slot.nodeId === 'none'))
+      if (unbound.length) {
+        throw new Error(`[ComfyUI] 请为${unbound.map((slot) => slot.label).join('、')}选择图像节点，或绑定参考拼图节点。`)
+      }
+    }
+  }
 
   // 0. 预检：服务在线 + 节点/模型与本机匹配
   report({ stage: 'check', message: '正在检查 ComfyUI 服务与模型…' })
@@ -1668,26 +1761,6 @@ async function generateWithComfyUi(params: {
   const workflow: ComfyWorkflow = JSON.parse(check.fixedJson ?? selectedJson)
 
   // 1. 按映射槽位上传参考图并注入节点
-  const slotUploads: Array<{ nodeId: string; src: string | null; prefix: string; label: string }> = [
-    {
-      nodeId: cp.portraitNodeId,
-      src: recipe.portrait ? recipe.portrait.原图 || recipe.portrait.缩略图 : null,
-      prefix: 'studio_portrait',
-      label: '人像',
-    },
-    {
-      nodeId: cp.costumeNodeId,
-      src: recipe.costume ? recipe.costume.预览图 || recipe.costume.原图 || recipe.costume.缩略图 : null,
-      prefix: 'studio_costume',
-      label: '服装',
-    },
-    {
-      nodeId: cp.poseNodeId,
-      src: recipe.pose ? poseImagePath(recipe.pose) : null,
-      prefix: 'studio_pose',
-      label: '姿势',
-    },
-  ]
   const combinationError = validateReferenceCombinations(cp.workflowJson, [
     ...slotUploads.filter((slot) => slot.src && slot.nodeId && slot.nodeId !== 'none').map((slot) => slot.nodeId),
     ...(usesBackgroundSheet(recipe, config) ? [cp.stitchedNodeId] : []),
@@ -1730,7 +1803,7 @@ async function generateWithComfyUi(params: {
 
   if (cp.stitchedNodeId && cp.stitchedNodeId !== 'none' && workflow[cp.stitchedNodeId]?.inputs) {
     report({ stage: 'upload', message: '正在上传参考拼图…' })
-    const stitchedDataUrl = await stitchRecipeCanvas(recipe)
+    const stitchedDataUrl = await stitchRecipeCanvas(recipe, Object.values(extraImages))
     workflow[cp.stitchedNodeId].inputs.image = await uploadImageToComfy(baseUrl, stitchedDataUrl, 'studio_stitched', apiKey)
   }
 
@@ -1807,7 +1880,9 @@ export async function generateCharacterImage(params: {
   onSubmitted?: (task: ComfyTaskHandle | PixAiTaskHandle) => Promise<void>
   signal?: AbortSignal
 }): Promise<{ imageUrl: string; modelUsed: string; providerUsed: ImageProviderId }> {
-  const { recipe, prompt, config, onProgress } = params
+  const { prompt, config, onProgress } = params
+  const recipe = effectiveRecipe(params.recipe)
+  if (recipe.mode === 'character' && !recipe.character) throw new Error('请先选择或上传角色卡。')
   const provider = config.activeProvider
   const pCfg = config.providers[provider]
   const apiKey = pCfg.apiKey.trim()
@@ -1818,9 +1893,10 @@ export async function generateCharacterImage(params: {
     throw new Error(`请先配置 ${PROVIDER_META[provider].name} 的 API Key`)
   }
 
-  if (provider === 'pixai') return generateWithPixAi(params)
+  if (provider === 'pixai') return generateWithPixAi({ ...params, recipe })
 
   const rawSources = [
+    recipe.character && (recipe.character.原图 || recipe.character.缩略图),
     recipe.portrait && (recipe.portrait.原图 || recipe.portrait.缩略图),
     recipe.costume && (recipe.costume.预览图 || recipe.costume.原图 || recipe.costume.缩略图),
     recipe.pose && poseImagePath(recipe.pose),
@@ -2064,7 +2140,7 @@ export async function generateCharacterImage(params: {
 
     // Qwen-Image 原生支持直接传入公网 HTTPS URL 或 Base64 Data URL: {"image": "https://..."}
     const content = [
-      ...(recipe.background ? allImageRefs : imageRefs).map((ref) => ({ image: ref })),
+      ...(recipe.background || recipe.character ? allImageRefs : imageRefs).map((ref) => ({ image: ref })),
       { text: prompt },
     ]
 
@@ -2124,7 +2200,7 @@ export async function generateCharacterImage(params: {
         body: JSON.stringify({
           model,
           prompt,
-          image: (recipe.background || recipe.extraImages?.some((extra) => extra.materialType)) && model.includes('seededit-3') ? allImageRefs[0] : allImageRefs,
+          image: (recipe.character || recipe.background || recipe.extraImages?.some((extra) => extra.materialType)) && model.includes('seededit-3') ? allImageRefs[0] : allImageRefs,
           size: db.size,
           sequential_image_generation: db.sequentialImageGeneration,
           watermark: db.watermark,

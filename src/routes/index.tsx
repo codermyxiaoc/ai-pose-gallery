@@ -6,6 +6,8 @@ import {
   ChevronDownIcon,
   FlameIcon,
   HelpCircleIcon,
+  IdCardIcon,
+  PencilRulerIcon,
   LayersIcon,
   PanelsTopLeftIcon,
   PersonStandingIcon,
@@ -14,14 +16,14 @@ import {
   SparklesIcon,
   UserRoundIcon,
 } from 'lucide-react'
-import { costumesQuery, portraitsQuery, posesQuery } from '@/api/gallery'
+import { charactersQuery, costumesQuery, portraitsQuery, posesQuery } from '@/api/gallery'
 import { otherMaterialsQuery } from '@/api/otherMaterials'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatCard } from '@/components/common/StatCard'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useStudio } from '@/store/studioStore'
 import { referenceImageUrl } from '@/lib/recipeImages'
-import { costumeName, formatNumber, portraitStyle, portraitTitle, t } from '@/i18n'
+import { characterName, costumeName, formatNumber, portraitStyle, portraitTitle, t } from '@/i18n'
 
 export const Route = createFileRoute('/')({
   staticData: { title: '图库总览' },
@@ -31,6 +33,7 @@ export const Route = createFileRoute('/')({
       context.queryClient.ensureQueryData(costumesQuery),
       context.queryClient.ensureQueryData(portraitsQuery),
       context.queryClient.ensureQueryData(otherMaterialsQuery),
+      context.queryClient.ensureQueryData(charactersQuery),
     ]),
   pendingComponent: () => <Skeleton className="h-[520px] rounded-2xl" />,
   component: DashboardPage,
@@ -41,11 +44,16 @@ function DashboardPage() {
   const { data: costumes } = useSuspenseQuery(costumesQuery)
   const { data: portraits } = useSuspenseQuery(portraitsQuery)
   const { data: otherMaterials } = useSuspenseQuery(otherMaterialsQuery)
+  const { data: characters } = useSuspenseQuery(charactersQuery)
+  const featuredCards = [
+    ...characters.filter((item) => item.画风 === '写实').slice(0, 2),
+    ...characters.filter((item) => item.画风 === '二次元').slice(0, 1),
+  ]
   const { recipe, togglePortrait } = useStudio()
 
   const topPortraits = portraits.filter((p) => p.热门).slice(0, 10)
   const animeCostumes = costumes.filter((item) => item.一级分类 === '二次元').length
-  const totalImages = posesData.items.length + costumes.length + portraits.length + otherMaterials.length
+  const totalImages = posesData.items.length + costumes.length + portraits.length + otherMaterials.length + characters.length
 
   return (
     <>
@@ -93,7 +101,32 @@ function DashboardPage() {
         />
       </div>
 
-      {/* 四大参考图库入口 */}
+      <section aria-labelledby="character-feature" className="flex flex-col gap-4 rounded-[18px] border border-border/80 bg-card p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="shrink-0 space-y-3 sm:max-w-[42%]">
+          <h2 id="character-feature" className="flex flex-wrap items-center gap-2 text-base font-bold tracking-tight sm:text-lg">
+            <IdCardIcon className="size-5" />{t('原创角色卡')}
+            <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">{formatNumber(characters.length)}</span>
+          </h2>
+          <p className="text-sm text-muted-foreground">{t('从一张角色卡开始，保留人物设定，自由切换姿势和场景。')}</p>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/characters" className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition hover:opacity-90">
+              {t('浏览角色卡库')}<ArrowRightIcon className="size-3.5" />
+            </Link>
+            <Link to="/character-studio" className="inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-xs font-semibold transition hover:bg-muted">
+              <PencilRulerIcon className="size-3.5" />{t('制作角色卡')}
+            </Link>
+          </div>
+        </div>
+        <Link to="/characters" aria-label={t('原创角色卡')} className="group grid min-w-0 grid-cols-2 gap-2 sm:max-w-[55%] lg:grid-cols-3 lg:gap-3">
+          {featuredCards.map((item) => (
+            <div key={item.id} className="overflow-hidden rounded-xl border border-border/60 bg-white transition group-hover:border-foreground/25 [&:nth-child(2)]:hidden lg:[&:nth-child(2)]:block">
+              <img src={referenceImageUrl(item.缩略图)} alt={characterName(item)} className="aspect-3/2 w-full object-contain transition duration-300 group-hover:scale-[1.03]" />
+            </div>
+          ))}
+        </Link>
+      </section>
+
+      {/* 参考图库入口 */}
       <section aria-labelledby="character-galleries" className="space-y-3.5">
         <div className="flex items-center justify-between">
           <h2 id="character-galleries" className="text-base font-bold tracking-tight sm:text-lg">
@@ -239,7 +272,7 @@ function DashboardPage() {
 
         <div className="grid grid-cols-2 gap-x-3.5 gap-y-5 sm:grid-cols-5 lg:grid-cols-10">
           {topPortraits.map((item, idx) => {
-            const picked = recipe.portrait?.id === item.id
+            const picked = recipe.mode !== 'character' && recipe.portrait?.id === item.id
             return (
               <div
                 key={item.id}

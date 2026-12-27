@@ -7,9 +7,9 @@ import { useComfyConnection, type ComfyConnectionState } from './useComfyConnect
 import { idbRead, idbWrite } from '@/lib/idbStorage'
 import { parseParameterWorkflow, workflowIdentity } from '@/lib/comfyWorkflowParameters'
 import { durableImage, snapshotGeneration } from '@/lib/generationSnapshot'
-import { recipeBackup, restoreRecipe } from '@/lib/recipeImages'
+import { effectiveRecipe, recipeBackup, restoreRecipe } from '@/lib/recipeImages'
 import { fetchAllOtherMaterials, localizeSavedMaterials } from '@/lib/posewearExtras'
-import { randomSlot, type RandomScope, type ReferencePools, type ReferenceSlot } from '@/lib/randomRecipe'
+import { randomSlot, recipeSlot, type RandomScope, type ReferencePools, type ReferenceSlot } from '@/lib/randomRecipe'
 import {
   buildRecipePrompt,
   generateCharacterImage,
@@ -22,6 +22,7 @@ import {
 } from '@/services/aiGenerator'
 import type {
   ApiConfig,
+  CharacterCardItem,
   ComfyUiParams,
   CostumeItem,
   DoubaoParams,
@@ -37,7 +38,7 @@ import type {
   QwenParams,
   RecipeState,
 } from '@/types/gallery'
-import { costumeName, portraitStyle, poseName, t, term } from '@/i18n'
+import { characterName, costumeName, portraitStyle, poseName, t, term } from '@/i18n'
 
 const CFG_KEY = 'pose_atlas_api_config_v3'
 const RECIPE_KEY = 'pose_atlas_recipe_v3'
@@ -71,6 +72,10 @@ interface StudioContextValue {
   generationError: string
   startGeneration: (overridePrompt?: string) => Promise<void>
   refreshStitchPreview: () => Promise<void>
+  setRecipeMode: (mode: 'mix' | 'character') => void
+  setCharacter: (item: CharacterCardItem | null) => void
+  setCharacterCostume: (item: CostumeItem | null) => void
+  toggleCharacter: (item: CharacterCardItem) => void
   setPortrait: (item: PortraitItem | null) => void
   setCostume: (item: CostumeItem | null) => void
   setPose: (item: PoseItem | null) => void
@@ -83,7 +88,7 @@ interface StudioContextValue {
   updateExtraImageName: (id: string, name: string) => void
   setWorkflowImage: (nodeId: string, image: ExtraReferenceImage | null, identity: string) => void
   clearRecipe: () => void
-  randomizeRecipe: (pools: { portraits?: PortraitItem[]; costumes?: CostumeItem[]; poses?: PoseItem[] }) => void
+  randomizeRecipe: (pools: ReferencePools) => void
   randomizeSlot: (slot: ReferenceSlot, scope: RandomScope, pools: ReferencePools, expectedId?: string | null) => void
   updateApiConfig: (patch: Partial<ApiConfig>) => void
   updateProviderConfig: (provider: ImageProviderId, patch: Partial<ProviderEndpointConfig>) => void
@@ -136,7 +141,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   useEffect(() => { randomContext.current = { recipe, poseDepthMode } }, [recipe, poseDepthMode])
 
   // 提升到根部 Provider 的生成状态，路由切换不会卸载或中断
-  const [customPrompt, setCustomPrompt] = useState<string | null>(null)
+  // Only changes to shared references and settings invalidate both modes' edits.
+  const [prompts, setPrompts] = useState<Record<'mix' | 'character', string | null>>({ mix: null, character: null })
+  const customPrompt = prompts[recipe.mode ?? 'mix']
+  const setCustomPrompt = (value: string | null, mode = recipe.mode ?? 'mix') => {
+    setPrompts((current) => current[mode] === value ? current : { ...current, [mode]: value })
+  }
+  const resetSharedPrompts = () => setPrompts({ mix: null, character: null })
   const [previewUrl, setPreviewUrl] = useState<string>(() => {
     try {
       const raw = localStorage.getItem(HISTORY_KEY)
@@ -210,20 +221,38 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     } catch {}
   }, [apiConfig])
 
+  const setRecipeMode = (mode: 'mix' | 'character') => {
+    if (recipe.mode === mode) return
+    setRecipe((r) => ({ ...r, mode }))
+  }
+  const setCharacter = (character: CharacterCardItem | null) => {
+    setRecipe((r) => ({ ...r, character, mode: character ? 'character' : r.mode }))
+    setCustomPrompt(null, 'character')
+  }
+  const toggleCharacter = (item: CharacterCardItem) => {
+    const remove = recipe.mode === 'character' && recipe.character?.id === item.id
+    setCharacter(remove ? null : item)
+    toast.success(remove ? t('已移除角色卡') : t('已选角色卡：{name}', { name: characterName(item) }))
+  }
+  const setCharacterCostume = (characterCostume: CostumeItem | null) => {
+    setRecipe((r) => ({ ...r, characterCostume }))
+    setCustomPrompt(null, 'character')
+  }
   const setPortrait = (portrait: PortraitItem | null) => {
-    setRecipe((r) => ({ ...r, portrait }))
-    setCustomPrompt(null)
+    setRecipe((r) => ({ ...r, portrait, mode: portrait ? 'mix' : r.mode }))
+    setCustomPrompt(null, 'mix')
   }
   const setCostume = (costume: CostumeItem | null) => {
-    setRecipe((r) => ({ ...r, costume }))
+    setRecipe((r) => ({ ...r, [recipeSlot(r, 'costume')]: costume }))
     setCustomPrompt(null)
   }
   const setPose = (pose: PoseItem | null) => {
     setRecipe((r) => ({ ...r, pose }))
-    setCustomPrompt(null)
+    resetSharedPrompts()
   }
 
   const setPoseDepthMode = (val: boolean) => {
+    if (recipe.pose && recipe.pose.source !== 'upload' && Boolean(recipe.pose.useDepth) !== val) resetSharedPrompts()
     setPoseDepthModeState(val)
     setRecipe((r) => {
       if (!r.pose || r.pose.source === 'upload' || Boolean(r.pose.useDepth) === val) return r
@@ -234,27 +263,24 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const toggleRecipePoseDepth = () => {
     const next = !(recipe.pose?.useDepth ?? poseDepthMode)
     setPoseDepthMode(next)
-    setCustomPrompt(null)
     toast.success(next ? t('已切换姿势图为：深度图 (Depth)') : t('已切换姿势图为：素体白模'))
   }
 
   const togglePortrait = (item: PortraitItem) => {
-    const remove = recipe.portrait?.id === item.id
-    setRecipe((r) => ({ ...r, portrait: remove ? null : item }))
-    setCustomPrompt(null)
+    const remove = recipe.mode !== 'character' && recipe.portrait?.id === item.id
+    setPortrait(remove ? null : item)
     toast.success(remove ? t('已移除人像') : t('已选人像：{name}', { name: portraitStyle(item) }))
   }
   const toggleCostume = (item: CostumeItem) => {
-    const remove = recipe.costume?.id === item.id && (recipe.costume.selectedView || 'front') === (item.selectedView || 'front')
-    setRecipe((r) => ({ ...r, costume: remove ? null : item }))
-    setCustomPrompt(null)
+    const selected = effectiveRecipe(recipe).costume
+    const remove = selected?.id === item.id && (selected.selectedView || 'front') === (item.selectedView || 'front')
+    setCostume(remove ? null : item)
     toast.success(remove ? t('已移除服装') : t('已选服装：{name}', { name: costumeName(item) }))
   }
   const togglePose = (item: PoseItem) => {
     const useDepth = item.source === 'upload' ? false : (item.useDepth ?? poseDepthMode)
     const remove = recipe.pose?.id === item.id && Boolean(recipe.pose?.useDepth) === useDepth
-    setRecipe((r) => ({ ...r, pose: remove ? null : { ...item, useDepth } }))
-    setCustomPrompt(null)
+    setPose(remove ? null : { ...item, useDepth })
     toast.success(remove ? t('已移除姿势') : t('已选姿势：{name}（{angle}）', { name: poseName(item), angle: `${term(item.角度)}${useDepth ? t(' · 深度图') : ''}` }))
   }
 
@@ -270,7 +296,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       ...r,
       extraImages: [...(r.extraImages || []), newImg],
     }))
-    setCustomPrompt(null)
+    resetSharedPrompts()
     toast.success(t('已添加附加参考图'))
   }
 
@@ -283,7 +309,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         ? extras.filter((extra) => extra.id !== item.id)
         : extras.map((extra) => extra.id === item.id ? item : extra) }
     })
-    setCustomPrompt(null)
+    resetSharedPrompts()
   }
 
   const removeExtraImage = (id: string) => {
@@ -291,7 +317,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       ...r,
       extraImages: (r.extraImages || []).filter((x) => x.id !== id),
     }))
-    setCustomPrompt(null)
+    resetSharedPrompts()
   }
 
   const updateExtraImageName = (id: string, name: string) => {
@@ -299,7 +325,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       ...r,
       extraImages: (r.extraImages || []).map((x) => (x.id === id ? { ...x, name } : x)),
     }))
-    setCustomPrompt(null)
+    resetSharedPrompts()
   }
 
   const setWorkflowImage = (nodeId: string, image: ExtraReferenceImage | null, identity: string) => {
@@ -310,7 +336,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       else delete workflowImages[nodeId]
       return { ...r, workflowImages, workflowImagesIdentity: identity }
     })
-    setCustomPrompt(null)
+    resetSharedPrompts()
   }
 
   const activeComfyParams = apiConfig.comfyuiParams
@@ -332,35 +358,43 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   }, [activeComfyParams, idbHydrated])
 
   const clearRecipe = () => {
-    setRecipe(restoreRecipe())
-    setCustomPrompt(null)
+    setRecipe((r) => restoreRecipe({ mode: r.mode }))
+    resetSharedPrompts()
     toast.success(t('已清空配方'))
   }
 
-  const randomizeRecipe = (pools: { portraits?: PortraitItem[]; costumes?: CostumeItem[]; poses?: PoseItem[] }) => {
+  const randomizeRecipe = (pools: ReferencePools) => {
     const posePool = pools.poses || []
     const costumePool = (pools.costumes || []).filter((c) => !c.source && c.一级分类 !== '二次元')
     const portraitPool = pools.portraits || []
 
-    setRecipe((prev) => ({
-      ...prev,
-      portrait: portraitPool.length
-        ? portraitPool[Math.floor(Math.random() * portraitPool.length)]
-        : prev.portrait,
-      costume: costumePool.length
-        ? costumePool[Math.floor(Math.random() * costumePool.length)]
-        : prev.costume,
-      pose: posePool.length
+    const characterPool = pools.characters || []
+    setRecipe((prev) => {
+      const pose = posePool.length
         ? { ...posePool[Math.floor(Math.random() * posePool.length)], useDepth: poseDepthMode }
-        : prev.pose,
-    }))
-    setCustomPrompt(null)
+        : prev.pose
+      if (prev.mode === 'character') {
+        const character = characterPool.length
+          ? characterPool[Math.floor(Math.random() * characterPool.length)]
+          : prev.character
+        return { ...prev, character, pose }
+      }
+      return {
+        ...prev,
+        portrait: portraitPool.length ? portraitPool[Math.floor(Math.random() * portraitPool.length)] : prev.portrait,
+        costume: costumePool.length ? costumePool[Math.floor(Math.random() * costumePool.length)] : prev.costume,
+        pose,
+      }
+    })
+    if (posePool.length) resetSharedPrompts()
+    else setCustomPrompt(null)
     toast.success(t('已随机抽取一套角色配方'))
   }
 
   const randomizeSlot = (slot: ReferenceSlot, scope: RandomScope, pools: ReferencePools, expectedId?: string | null) => {
     const current = randomContext.current
-    if (expectedId !== undefined && (current.recipe[slot]?.id ?? null) !== expectedId) {
+    const key = recipeSlot(current.recipe, slot)
+    if (expectedId !== undefined && (current.recipe[key]?.id ?? null) !== expectedId) {
       toast.info(t('参考已更改，本次换样已取消'))
       return
     }
@@ -369,8 +403,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       toast.info(scope === 'similar' ? t('没有其他同类素材，可切到“全部”再试') : t('没有其他可用素材'))
       return
     }
-    setRecipe((previous) => ({ ...previous, [slot]: next[slot] }))
-    setCustomPrompt(null)
+    setRecipe((previous) => ({ ...previous, [key]: next[key] }))
+    if (slot === 'pose') resetSharedPrompts()
+    else setCustomPrompt(null, current.recipe.mode ?? 'mix')
     toast.success(t('已更换{slot}，其他参考保持不变', { slot: t({ portrait: '人像', costume: '服装', pose: '姿势' }[slot]) }))
   }
 
@@ -425,7 +460,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       patch.quickAspectRatio !== undefined ||
       patch.activeProvider !== undefined
     ) {
-      setCustomPrompt(null)
+      resetSharedPrompts()
     }
   }
 
@@ -487,9 +522,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     void persistHistory(() => []).then(() => { localStorage.removeItem(HISTORY_KEY); toast.success(t('已清空记录')) }).catch(() => toast.error(t('清空记录失败')))
   }
 
+  const activeWorkflowImages = () =>
+    apiConfig.activeProvider === 'comfyui' && recipe.workflowImagesIdentity === workflowIdentity(apiConfig.comfyuiParams.workflowJson)
+      ? Object.values(recipe.workflowImages || {}) : []
+
   const refreshStitchPreview = async () => {
     try {
-      const url = await stitchRecipeCanvas(recipe)
+      const url = await stitchRecipeCanvas(recipe, activeWorkflowImages())
       setPreviewUrl(url)
       toast.success(t('已合成参考拼图'))
     } catch (e) {
@@ -576,9 +615,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     if (!idbHydrated || isGeneratingRef.current) return
     if (activeTaskRef.current) { toast.error(t('存在待确认任务，请先恢复或明确放弃记录')); return }
     const configSnapshot = apiConfig
-    const recipeSnapshot = apiConfig.activeProvider === 'pixai' ? { ...recipe, workflowImages: {}, workflowImagesIdentity: undefined } : recipe
-    const finalPrompt = overridePrompt ?? customPrompt ?? buildRecipePrompt(recipeSnapshot, configSnapshot.stylePreset, configSnapshot.activeProvider === 'comfyui' && recipeSnapshot.workflowImagesIdentity === workflowIdentity(configSnapshot.comfyuiParams.workflowJson) ? Object.values(recipeSnapshot.workflowImages || {}) : [], configSnapshot)
-    let record: ActiveTask = { provider: configSnapshot.activeProvider, baseUrl: configSnapshot.providers[configSnapshot.activeProvider].baseUrl, prompt: finalPrompt, summary: [recipeSnapshot.portrait?.发型名称, recipeSnapshot.costume?.服装名称, recipeSnapshot.pose?.姿势名称, recipeSnapshot.background?.name].filter(Boolean).join(' + ') || '自定义合成' }
+    const active = effectiveRecipe(recipe)
+    const recipeSnapshot = apiConfig.activeProvider === 'pixai' ? { ...active, workflowImages: {}, workflowImagesIdentity: undefined } : active
+    const finalPrompt = overridePrompt ?? customPrompt ?? buildRecipePrompt(recipeSnapshot, configSnapshot.stylePreset, activeWorkflowImages(), configSnapshot)
+    let record: ActiveTask = { provider: configSnapshot.activeProvider, baseUrl: configSnapshot.providers[configSnapshot.activeProvider].baseUrl, prompt: finalPrompt, summary: [recipeSnapshot.character?.姓名, recipeSnapshot.portrait?.发型名称, recipeSnapshot.costume?.服装名称, recipeSnapshot.pose?.姿势名称, recipeSnapshot.background?.name].filter(Boolean).join(' + ') || '自定义合成' }
     isGeneratingRef.current = true
     setIsGenerating(true)
     setGeneratingModel(PROVIDER_META[configSnapshot.activeProvider].models.find((model) => model.value === configSnapshot.providers[configSnapshot.activeProvider].model)?.label || PROVIDER_META[configSnapshot.activeProvider].shortName)
@@ -642,6 +682,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         generationError,
         startGeneration,
         refreshStitchPreview,
+        setRecipeMode,
+        setCharacter,
+        setCharacterCostume,
+        toggleCharacter,
         setPortrait,
         setCostume,
         setPose,

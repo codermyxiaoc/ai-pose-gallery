@@ -43,7 +43,7 @@ const ENGINE_MATRIX = [
     name: 'PixAI',
     protocol: 'PixAI Generation API',
     models: 'Tsubaki.3 / Tsubaki.3 Flash',
-    refs: '人像 + 服装 + 姿势三图上传',
+    refs: '人像、服装与姿势，或角色卡与姿势（可选换装）',
     proxy: '自动启用同源代理',
   },
   {
@@ -58,7 +58,7 @@ const ENGINE_MATRIX = [
 const GUIDE_FAQS = [
   {
     q: 'Role 是什么？支持哪些角色设定与三视图生成能力？',
-    a: 'Role (https://role.wedstory.top) 是免费开放的 AI 角色参考库与 AI 角色三视图生成器，收录 4,898 项本地高清参考素材：98 组共 490 张 5 视角人体姿势（3D 素体白模与深度图双模式）、2,505 套现实与二次元服装穿搭、1,499 张 CC0 1.0 可商用人像发型参考，以及 404 组表情/发型/场景/光影/道具/家具素材。支持设置角色图的脸和发型，上传角色图或输入描述，生成人物三视图、表情表、姿势表和完整角色设定。',
+    a: 'Role (https://role.wedstory.top) 是免费开放的 AI 角色参考库与 AI 角色三视图生成器，收录 5,898 项本地高清参考素材：1,000 张原创角色卡、98 组共 490 张 5 视角人体姿势（3D 素体白模与深度图双模式）、2,505 套现实与二次元服装穿搭、1,499 张 CC0 1.0 可商用人像发型参考，以及 404 组表情/发型/场景/光影/道具/家具素材。支持设置角色图的脸和发型，上传角色图或输入描述，生成人物三视图、表情表、姿势表和完整角色设定。',
   },
   {
     q: '如何设置角色图的脸和发型，生成人物三视图、表情表与姿势表？',
@@ -98,6 +98,21 @@ function GuidePage() {
           </Link>
         }
       />
+
+      <Section title={t('原创角色卡')} className="@lg/section:grid-cols-2">
+        <div className="space-y-2 rounded-2xl border bg-surface/45 p-5">
+          <Link to="/characters" className="inline-flex items-center gap-2 text-sm font-semibold hover:underline">
+            {t('浏览角色卡库')}<ArrowRightIcon className="size-4" />
+          </Link>
+          <p className="text-sm leading-relaxed text-muted-foreground">{t('选中角色卡后，在合成台添加姿势和其他素材。默认保留卡片服装，也可以单独换装。切回自由组合可继续使用原有人像和服装。')}</p>
+        </div>
+        <div className="space-y-2 rounded-2xl border bg-surface/45 p-5">
+          <Link to="/character-studio" className="inline-flex items-center gap-2 text-sm font-semibold hover:underline">
+            {t('角色卡创作台')}<ArrowRightIcon className="size-4" />
+          </Link>
+          <p className="text-sm leading-relaxed text-muted-foreground">{t('选择版式，填写设定或上传参考图，即可生成角色卡。')}{' '}{t('生成记录保存在当前浏览器的「我的角色卡」中，重要图片请另行下载。')}</p>
+        </div>
+      </Section>
 
       {/* 四步角色合成工作流 */}
       <Section title={t('角色合成流程')} className="@lg/section:grid-cols-2">

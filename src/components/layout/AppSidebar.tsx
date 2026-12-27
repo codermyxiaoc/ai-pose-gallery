@@ -14,6 +14,7 @@ import {
   SidebarRail,
   useSidebar,
 } from '@/components/ui/sidebar'
+import { recipeSummary } from '@/lib/recipeSummary'
 import { useStudio } from '@/store/studioStore'
 import { navGroups } from './nav'
 import { t } from '@/i18n'
@@ -25,8 +26,8 @@ export function AppSidebar() {
   function closeMobileMenu() {
     if (isMobile) setOpenMobile(false)
   }
-  const { recipe } = useStudio()
-  const count = [recipe.portrait, recipe.costume, recipe.pose, recipe.background].filter(Boolean).length + (recipe.extraImages?.length || 0)
+  const { recipe, apiConfig } = useStudio()
+  const { count } = recipeSummary(recipe, apiConfig)
 
   return (
     <Sidebar collapsible="icon">

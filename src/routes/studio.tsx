@@ -30,7 +30,10 @@ import {
 } from 'lucide-react'
 import { type ChangeEvent, type DragEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '@/lib/notifications'
-import { ANGLES, costumesQuery, portraitsQuery, posesQuery } from '@/api/gallery'
+import { recipeSummary } from '@/lib/recipeSummary'
+import { CharacterSlot } from '@/components/studio/CharacterSlot'
+import { useRandomRecipe } from '@/hooks/useRandomRecipe'
+import { ANGLES, charactersQuery, costumesQuery, portraitsQuery, posesQuery } from '@/api/gallery'
 import { Field, Section } from '@/components/common/FormSection'
 import { ComfyConnectionStatus } from '@/components/studio/ComfyConnectionStatus'
 import { WorkflowParameters } from '@/components/studio/WorkflowParameters'
@@ -103,7 +106,10 @@ function StudioPage() {
     generationError,
     startGeneration,
     setPortrait,
-    setCostume,
+    setCostume: setMixCostume,
+    setRecipeMode,
+    setCharacter,
+    setCharacterCostume,
     setPose,
     toggleRecipePoseDepth,
     addExtraImage,
@@ -117,7 +123,6 @@ function StudioPage() {
     updateQwenParams,
     updateDoubaoParams,
     updateComfyUiParams,
-    randomizeRecipe,
     randomizeSlot,
     removeHistoryItem,
     clearHistory,
@@ -125,14 +130,17 @@ function StudioPage() {
   const [comparisonResult, setComparisonResult] = useState<GenerationHistoryItem | null>(null)
   const previewResult = history.find((item) => item.imageUrl === previewUrl)
   const qc = useQueryClient()
+  const handleRandom = useRandomRecipe()
+  const { cardMode, subject, costume, count: selectedRefCount, workflowImages: activeWorkflowImages } = recipeSummary(recipe, apiConfig)
+  const setCostume = cardMode ? setCharacterCostume : setMixCostume
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const comfyFileInputRef = useRef<HTMLInputElement | null>(null)
   const slotInputRef = useRef<HTMLInputElement | null>(null)
-  const uploadSlotRef = useRef<'portrait' | 'costume' | 'pose'>('portrait')
+  const uploadSlotRef = useRef<'portrait' | 'costume' | 'pose' | 'character'>('portrait')
   const [uploadingSlot, setUploadingSlot] = useState<string | null>(null)
-  const [randomizingSlot, setRandomizingSlot] = useState<ReferenceSlot | null>(null)
+  const [randomizingSlot, setRandomizingSlot] = useState<ReferenceSlot | 'character' | null>(null)
   const [randomScopes, setRandomScopes] = useState<Record<ReferenceSlot, RandomScope>>({ portrait: 'similar', costume: 'similar', pose: 'similar' })
-  const costumeViews = recipe.costume?.views?.filter((view) => view.原图 && view.缩略图) || []
+  const costumeViews = costume?.views?.filter((view) => view.原图 && view.缩略图) || []
   const { data: posesCatalog } = useQuery(posesQuery)
   const poseGroup = useMemo(() => {
     if (!recipe.pose || recipe.pose.source === 'upload' || !posesCatalog) return null
@@ -153,7 +161,6 @@ function StudioPage() {
   const gptModel = gptCfg.model === 'custom' ? gptCfg.customModel.trim() : gptCfg.model
   const supportsInputFidelity = Boolean(getGptInputFidelity(gptModel, 'high') || getGptInputFidelity(gptModel, 'low'))
 
-  const activeWorkflowImages = activeProvider === 'comfyui' && recipe.workflowImagesIdentity === workflowIdentity(apiConfig.comfyuiParams.workflowJson) ? Object.values(recipe.workflowImages || {}) : []
   const defaultPrompt = buildRecipePrompt(activeProvider === 'pixai' ? { ...recipe, extraImages: [] } : recipe, apiConfig.stylePreset, activeWorkflowImages, apiConfig)
   const prompt = customPrompt ?? defaultPrompt
   const [recoveryTaskId, setRecoveryTaskId] = useState('')
@@ -296,6 +303,7 @@ function StudioPage() {
       await image.decode()
       const name = file.name.replace(/\.[^.]+$/, '') || '上传图片'
       const items = uploadedReferences(name, url, image.width, image.height, file.size)
+      if (slot === 'character') setCharacter(items.character)
       if (slot === 'portrait') setPortrait(items.portrait)
       if (slot === 'costume') setCostume(items.costume)
       if (slot === 'pose') setPose(items.pose)
@@ -306,25 +314,28 @@ function StudioPage() {
     }
   }
 
-  const missingReferences = activeProvider === 'comfyui' ? [
-    { label: '人像', node: apiConfig.comfyuiParams.portraitNodeId, image: recipe.portrait },
-    { label: '服装', node: apiConfig.comfyuiParams.costumeNodeId, image: recipe.costume },
+  const requiredSlots = [
+    { label: cardMode ? '角色卡' : '人像', node: apiConfig.comfyuiParams.portraitNodeId, image: subject },
+    { label: '服装', node: apiConfig.comfyuiParams.costumeNodeId, image: costume },
     { label: '姿势', node: apiConfig.comfyuiParams.poseNodeId, image: recipe.pose },
-  ].filter((slot) => slot.node && slot.node !== 'none' && parsedComfyNodes.imageNodes.some((node) => node.id === slot.node && node.emptyValue === undefined) && !slot.image).map((slot) => slot.label) : activeProvider === 'pixai' ? [['人像', recipe.portrait], ['服装', recipe.costume], ['姿势', recipe.pose]].filter(([, image]) => !image).map(([label]) => String(label)) : []
+  ]
+  const missingReferences = requiredSlots.filter((slot) => {
+    if (slot.image) return false
+    if (slot.label === '角色卡') return true
+    if (activeProvider === 'pixai') return !cardMode || slot.label === '姿势'
+    return activeProvider === 'comfyui' && slot.node && slot.node !== 'none' &&
+      parsedComfyNodes.imageNodes.some((node) => node.id === slot.node && node.emptyValue === undefined)
+  }).map((slot) => slot.label)
 
+  const needsComfyCostume = activeProvider === 'comfyui' && cardMode && missingReferences.includes('服装')
   const extraImages = recipe.extraImages || []
-  const hasStitchRefs = Boolean(recipe.portrait || recipe.costume || recipe.pose || extraImages.length > 0)
-  const hasAnyRef = hasStitchRefs || activeWorkflowImages.length > 0
-  const selectedRefCount =
-    [recipe.portrait, recipe.costume, recipe.pose, recipe.background].filter(Boolean).length +
-    extraImages.length +
-    activeWorkflowImages.length
+  const hasAnyRef = selectedRefCount > 0
   const activeStyleLabel =
     STUDIO_STYLE_GRID.find((s) => s.id === apiConfig.stylePreset)?.label ??
     (apiConfig.stylePreset === 'none' ? '跟随参考图' : '照片质感')
 
   const processFiles = async (files: File[]) => {
-    if (activeProvider === 'pixai') { toast.error(t('PixAI 仅支持三张独立参考图，请使用各槽位的上传按钮')); return }
+    if (activeProvider === 'pixai') { toast.error(t('PixAI 请使用各参考图的上传按钮，不支持附加图。')); return }
     const imgFiles = files.filter((f) => f.type.startsWith('image/'))
     if (!imgFiles.length) return
     try {
@@ -357,21 +368,21 @@ function StudioPage() {
     return () => window.removeEventListener('paste', onPaste)
   })
 
-  const handleRandom = async () => {
-    const [posesRes, costumes, portraits] = await Promise.all([
-      qc.ensureQueryData(posesQuery),
-      qc.ensureQueryData(costumesQuery),
-      qc.ensureQueryData(portraitsQuery),
-    ])
-    randomizeRecipe({
-      poses: posesRes.items,
-      costumes,
-      portraits,
-    })
+  const handleRandomCharacter = async () => {
+    setRandomizingSlot('character')
+    try {
+      const list = await qc.ensureQueryData(charactersQuery)
+      const choices = list.filter((item) => item.id !== recipe.character?.id)
+      if (choices.length) setCharacter(choices[Math.floor(Math.random() * choices.length)])
+    } catch {
+      toast.error(t('素材库加载失败，请稍后重试'))
+    } finally {
+      setRandomizingSlot(null)
+    }
   }
 
   const handleRandomSlot = async (slot: ReferenceSlot) => {
-    const expectedId = recipe[slot]?.id ?? null
+    const expectedId = (slot === 'costume' ? costume : recipe[slot])?.id ?? null
     setRandomizingSlot(slot)
     try {
       const pools = slot === 'portrait' ? { portraits: await qc.ensureQueryData(portraitsQuery) }
@@ -422,7 +433,7 @@ function StudioPage() {
 
   const handleOpenStitchModal = async () => {
     try {
-      const url = await stitchRecipeCanvas(recipe)
+      const url = await stitchRecipeCanvas(recipe, activeWorkflowImages)
       setStitchModalUrl(url)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t('拼图失败'))
@@ -433,7 +444,7 @@ function StudioPage() {
     if (activeProvider === 'comfyui') {
       const cp = apiConfig.comfyuiParams
       const workflowImages = recipe.workflowImagesIdentity === workflowIdentity(cp.workflowJson) ? recipe.workflowImages || {} : {}
-      const selected = [recipe.portrait ? cp.portraitNodeId : '', recipe.costume ? cp.costumeNodeId : '', recipe.pose ? cp.poseNodeId : '', ...Object.keys(workflowImages)].filter((id) => id && id !== 'none')
+      const selected = [subject ? cp.portraitNodeId : '', costume ? cp.costumeNodeId : '', recipe.pose ? cp.poseNodeId : '', ...Object.keys(workflowImages)].filter((id) => id && id !== 'none')
       const combinationError = validateReferenceCombinations(cp.workflowJson, selected)
       if (combinationError) { toast.error(combinationError); setShowAdvanced(true); return }
     }
@@ -494,7 +505,7 @@ function StudioPage() {
                   <DicesIcon className="size-3.5" />
                   {t('随机')}
                 </Button>
-                {hasAnyRef && hasStitchRefs && (
+                {hasAnyRef && (
                   <Button
                     variant="ghost"
                     size="sm"
@@ -509,76 +520,102 @@ function StudioPage() {
             }
           >
 
+            <div role="group" aria-label={t('合成模式')} className="flex gap-1 rounded-full bg-muted p-1">
+              {(['mix', 'character'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={(recipe.mode ?? 'mix') === mode}
+                  disabled={uploadingSlot !== null || randomizingSlot !== null}
+                  className="min-h-8 flex-1 rounded-full px-2 text-xs font-semibold text-muted-foreground transition hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm disabled:opacity-60"
+                  onClick={() => { setRecipeMode(mode); setShowReferenceErrors(false) }}
+                >
+                  {mode === 'mix' ? t('自由组合') : t('角色卡模式')}
+                </button>
+              ))}
+            </div>
             <input ref={slotInputRef} type="file" accept="image/*" className="hidden" onChange={handleSlotUpload} />
             {showReferenceErrors && missingReferences.length > 0 && (
               <div id="reference-errors" ref={referenceErrorsRef} role="alert" tabIndex={-1} className="rounded-xl border border-destructive/50 bg-destructive/5 p-3 text-sm text-destructive focus-visible:outline-2">
-                {t('请先选择或上传：{list}。这些槽位已绑定工作流节点。', { list: missingReferences.map((label) => t(label)).join(t('、')) })}
+                {t('请先选择或上传：{list}。', { list: missingReferences.map((label) => t(label)).join(t('、')) })}
               </div>
             )}
             {/* 3 个核心图库槽位：参考 PoseWear 彩色顶边标识 + 柔灰表面 */}
-            <div className="grid min-w-0 grid-cols-1 gap-3 @min-[42rem]/section:grid-cols-3">
-              {/* 人像槽 */}
-              <div className={`relative flex min-w-0 flex-wrap items-start gap-2.5 rounded-2xl border border-border/75 border-t-2 border-t-[#c49a82] bg-surface/55 p-3 transition-colors ${showReferenceErrors && missingReferences.includes('人像') ? 'ring-1 ring-destructive' : ''}`}>
-                {recipe.portrait ? (
-                  <>
-                    <button type="button" aria-label={t('放大人像参考图')} className="shrink-0 cursor-zoom-in overflow-hidden rounded-xl transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring" onClick={() => {
-                      const item = recipe.portrait
-                      if (item) setZoomImageUrl(referenceImageUrl(item.原图 || item.缩略图))
-                    }}>
-                      <img
-                        src={referenceImageUrl(recipe.portrait.缩略图)}
-                        alt={portraitTitle(recipe.portrait)}
-                        className="h-14 w-11 shrink-0 rounded-xl bg-media object-cover"
-                      />
-                    </button>
-                    <div className="flex min-h-14 min-w-0 flex-1 flex-col justify-between gap-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="shrink-0 text-[11px] font-medium text-muted-foreground">{t('人像')}</span>
-                        <button
-                          type="button"
-                          aria-label={t('清除人像参考图')}
-                          onClick={() => setPortrait(null)}
-                          className="-mr-0.5 -mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                        >
-                          <XIcon className="size-3.5" />
-                        </button>
+            <div className={`grid min-w-0 grid-cols-1 gap-3 ${cardMode ? '@min-[42rem]/section:grid-cols-2' : '@min-[42rem]/section:grid-cols-3'}`}>
+              {cardMode ? (
+                <CharacterSlot
+                  disabled={uploadingSlot !== null || randomizingSlot !== null}
+                  invalid={showReferenceErrors && missingReferences.includes('角色卡')}
+                  uploading={uploadingSlot === 'character'}
+                  randomizing={randomizingSlot === 'character'}
+                  onPreview={setZoomImageUrl}
+                  onUpload={() => { uploadSlotRef.current = 'character'; slotInputRef.current?.click() }}
+                  onRandom={handleRandomCharacter}
+                />
+              ) : (
+                <div className={`relative flex min-w-0 flex-wrap items-start gap-2.5 rounded-2xl border border-border/75 border-t-2 border-t-[#c49a82] bg-surface/55 p-3 transition-colors ${showReferenceErrors && missingReferences.includes('人像') ? 'ring-1 ring-destructive' : ''}`}>
+                  {recipe.portrait ? (
+                    <>
+                      <button type="button" aria-label={t('放大人像参考图')} className="shrink-0 cursor-zoom-in overflow-hidden rounded-xl transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring" onClick={() => {
+                        const item = recipe.portrait
+                        if (item) setZoomImageUrl(referenceImageUrl(item.原图 || item.缩略图))
+                      }}>
+                        <img
+                          src={referenceImageUrl(recipe.portrait.缩略图)}
+                          alt={portraitTitle(recipe.portrait)}
+                          className="h-14 w-11 shrink-0 rounded-xl bg-media object-cover"
+                        />
+                      </button>
+                      <div className="flex min-h-14 min-w-0 flex-1 flex-col justify-between gap-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="shrink-0 text-[11px] font-medium text-muted-foreground">{t('人像')}</span>
+                          <button
+                            type="button"
+                            aria-label={t('清除人像参考图')}
+                            onClick={() => setPortrait(null)}
+                            className="-mr-0.5 -mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                          >
+                            <XIcon className="size-3.5" />
+                          </button>
+                        </div>
+                        <div className="line-clamp-2 text-xs font-semibold leading-snug" title={portraitStyle(recipe.portrait)}>
+                          {portraitStyle(recipe.portrait)}
+                        </div>
                       </div>
-                      <div className="line-clamp-2 text-xs font-semibold leading-snug" title={portraitStyle(recipe.portrait)}>
-                        {portraitStyle(recipe.portrait)}
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <Link
-                      to="/portraits"
-                      className="flex min-h-14 min-w-0 flex-1 items-center gap-2.5 rounded-xl text-muted-foreground transition hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                    >
-                      <div className="flex h-11 w-9 shrink-0 items-center justify-center rounded-xl bg-background shadow-2xs">
-                        <UserRoundIcon className="size-4" />
-                      </div>
-                      <span className="truncate text-xs font-medium">{t('+ 选人像')}</span>
-                    </Link>
-                    <Button type="button" variant="ghost" size="sm" aria-label={t('上传人像参考图')} aria-describedby={showReferenceErrors && missingReferences.includes('人像') ? 'reference-errors' : undefined} aria-busy={uploadingSlot === 'portrait'} disabled={uploadingSlot !== null || randomizingSlot !== null} className="h-9 shrink-0 self-center rounded-full px-2.5 text-xs hover:bg-background" onClick={() => { uploadSlotRef.current = 'portrait'; slotInputRef.current?.click() }}>
-                      {uploadingSlot === 'portrait' ? <LoaderCircleIcon className="size-3.5 animate-spin motion-reduce:animate-none" /> : <ImagePlusIcon className="size-3.5" />}
-                      {uploadingSlot === 'portrait' ? t('处理中') : t('上传')}
-                    </Button>
-                  </>
-                )}
-                {randomControls('portrait', '人像')}
-              </div>
+                    </>
+                  ) : (
+                    <>
+                      <Link
+                        to="/portraits"
+                        className="flex min-h-14 min-w-0 flex-1 items-center gap-2.5 rounded-xl text-muted-foreground transition hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                      >
+                        <div className="flex h-11 w-9 shrink-0 items-center justify-center rounded-xl bg-background shadow-2xs">
+                          <UserRoundIcon className="size-4" />
+                        </div>
+                        <span className="truncate text-xs font-medium">{t('+ 选人像')}</span>
+                      </Link>
+                      <Button type="button" variant="ghost" size="sm" aria-label={t('上传人像参考图')} aria-describedby={showReferenceErrors && missingReferences.includes('人像') ? 'reference-errors' : undefined} aria-busy={uploadingSlot === 'portrait'} disabled={uploadingSlot !== null || randomizingSlot !== null} className="h-9 shrink-0 self-center rounded-full px-2.5 text-xs hover:bg-background" onClick={() => { uploadSlotRef.current = 'portrait'; slotInputRef.current?.click() }}>
+                        {uploadingSlot === 'portrait' ? <LoaderCircleIcon className="size-3.5 animate-spin motion-reduce:animate-none" /> : <ImagePlusIcon className="size-3.5" />}
+                        {uploadingSlot === 'portrait' ? t('处理中') : t('上传')}
+                      </Button>
+                    </>
+                  )}
+                  {randomControls('portrait', '人像')}
+                </div>
+              )}
 
               {/* 服装槽 */}
               <div className={`relative flex min-w-0 flex-wrap items-start gap-2.5 rounded-2xl border border-border/75 border-t-2 border-t-[#be929a] bg-surface/55 p-3 transition-colors ${showReferenceErrors && missingReferences.includes('服装') ? 'ring-1 ring-destructive' : ''}`}>
-                {recipe.costume ? (
+                {cardMode && <span className="basis-full text-xs text-muted-foreground">{needsComfyCostume ? t('当前工作流需要服装图。保留原装请切换至双图工作流。') : costume ? t('移除换装可恢复卡片原装') : t('默认保留角色卡中的服装')}</span>}
+                {costume ? (
                   <>
                     <button type="button" aria-label={t('放大服装参考图')} className="shrink-0 cursor-zoom-in overflow-hidden rounded-xl transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring" onClick={() => {
-                      const item = recipe.costume
+                      const item = costume
                       if (item) setZoomImageUrl(referenceImageUrl(item.预览图 || item.原图 || item.缩略图))
                     }}>
                       <img
-                        src={referenceImageUrl(recipe.costume.缩略图)}
-                        alt={costumeName(recipe.costume)}
+                        src={referenceImageUrl(costume.缩略图)}
+                        alt={costumeName(costume)}
                         className="h-14 w-11 shrink-0 rounded-xl bg-media object-cover"
                       />
                     </button>
@@ -594,14 +631,14 @@ function StudioPage() {
                           <XIcon className="size-3.5" />
                         </button>
                       </div>
-                      <div className="line-clamp-2 text-xs font-semibold leading-snug" title={costumeName(recipe.costume)}>
-                        {costumeName(recipe.costume)}
+                      <div className="line-clamp-2 text-xs font-semibold leading-snug" title={costumeName(costume)}>
+                        {costumeName(costume)}
                       </div>
                       {costumeViews.length > 0 && <Select
-                        value={costumeViews.find((view) => view.id === recipe.costume?.selectedView)?.id || costumeViews.find((view) => view.id === 'front')?.id || costumeViews[0].id}
+                        value={costumeViews.find((view) => view.id === costume?.selectedView)?.id || costumeViews.find((view) => view.id === 'front')?.id || costumeViews[0].id}
                         disabled={uploadingSlot !== null || randomizingSlot !== null}
                         onValueChange={(value) => {
-                          if (recipe.costume && uploadingSlot === null && randomizingSlot === null) setCostume(selectCostumeView(recipe.costume, value))
+                          if (costume && uploadingSlot === null && randomizingSlot === null) setCostume(selectCostumeView(costume, value))
                         }}
                       >
                         <SelectTrigger aria-label={t('已选服装视角')} className="h-7 w-full rounded-full bg-background text-xs"><SelectValue /></SelectTrigger>
@@ -618,7 +655,7 @@ function StudioPage() {
                       <div className="flex h-11 w-9 shrink-0 items-center justify-center rounded-xl bg-background shadow-2xs">
                         <ShirtIcon className="size-4" />
                       </div>
-                      <span className="truncate text-xs font-medium">{t('+ 选服装')}</span>
+                      <span className="truncate text-xs font-medium">{cardMode && !needsComfyCostume ? t('可选换装') : t('+ 选服装')}</span>
                     </Link>
                     <Button type="button" variant="ghost" size="sm" aria-label={t('上传服装参考图')} aria-describedby={showReferenceErrors && missingReferences.includes('服装') ? 'reference-errors' : undefined} aria-busy={uploadingSlot === 'costume'} disabled={uploadingSlot !== null || randomizingSlot !== null} className="h-9 shrink-0 self-center rounded-full px-2.5 text-xs hover:bg-background" onClick={() => { uploadSlotRef.current = 'costume'; slotInputRef.current?.click() }}>
                       {uploadingSlot === 'costume' ? <LoaderCircleIcon className="size-3.5 animate-spin motion-reduce:animate-none" /> : <ImagePlusIcon className="size-3.5" />}
@@ -786,7 +823,7 @@ function StudioPage() {
                 </div>
               )}
 
-              {activeProvider === 'pixai' && <p className="text-xs text-muted-foreground">{t('PixAI 需要人像、服装、姿势各一张，按此顺序上传，不发送拼图。')}{extraImages.length > 0 ? t('请先移除上方附加图后生成。') : t('附加图已禁用，请使用各槽位的上传按钮。')}</p>}
+              {activeProvider === 'pixai' && <p className="text-xs text-muted-foreground">{cardMode ? t('PixAI 需要角色卡和姿势各一张，可另加一张服装图。') : t('PixAI 需要人像、服装、姿势各一张，按此顺序上传，不发送拼图。')}{extraImages.length > 0 ? t('请先移除上方附加图后生成。') : t('附加图已禁用，请使用各槽位的上传按钮。')}</p>}
               {/* 显式虚线上传/拖拽/粘贴提示区 */}
               {activeProvider !== 'pixai' && <>
               <div
@@ -1142,7 +1179,7 @@ function StudioPage() {
                   </div>
                 )}
 
-                <Field label={t('人像图节点 (LoadImage)')}>
+                <Field label={cardMode ? t('角色卡图节点 (LoadImage)') : t('人像图节点 (LoadImage)')}>
                   <Select
                     value={apiConfig.comfyuiParams.portraitNodeId}
                     onValueChange={(v) => updateComfyUiParams({ portraitNodeId: v })}

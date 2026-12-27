@@ -1,7 +1,7 @@
 import type { GenerationHistoryItem } from '@/types/gallery'
 import { parseParameterWorkflow, workflowIdentity } from './comfyWorkflowParameters'
-import { poseImagePath, referenceImageUrl, restoreRecipe } from './recipeImages'
-import { costumeName, portraitTitle, poseName, t } from '@/i18n'
+import { effectiveRecipe, poseImagePath, referenceImageUrl, restoreRecipe } from './recipeImages'
+import { characterName, costumeName, portraitTitle, poseName, t } from '@/i18n'
 
 export interface ComparisonReference { id: string; label: string; url: string }
 
@@ -9,9 +9,10 @@ export interface ComparisonReference { id: string; label: string; url: string }
 export function comparisonReferences(result: GenerationHistoryItem): ComparisonReference[] {
   const snapshot = result.snapshot
   if (!snapshot?.recipe) return []
-  const recipe = restoreRecipe(snapshot.recipe)
+  const recipe = effectiveRecipe(restoreRecipe(snapshot.recipe))
   const refs: ComparisonReference[] = []
   const add = (id: string, label: string, url?: string) => { if (url) refs.push({ id, label, url: referenceImageUrl(url) }) }
+  if (recipe.character) add('character', `${t('角色卡')} · ${characterName(recipe.character)}`, recipe.character.原图 || recipe.character.缩略图)
   if (recipe.portrait) add('portrait', `${t('人像')} · ${portraitTitle(recipe.portrait)}`, recipe.portrait.原图 || recipe.portrait.缩略图)
   if (recipe.costume) add('costume', `${t('服装')} · ${costumeName(recipe.costume)}`, recipe.costume.原图 || recipe.costume.预览图 || recipe.costume.缩略图)
   if (recipe.pose) add('pose', `${t('姿势')} · ${poseName(recipe.pose)}${recipe.pose.useDepth ? t('（深度图）') : ''}`, poseImagePath(recipe.pose))

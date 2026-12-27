@@ -23,7 +23,7 @@ export const ROUTE_SEO: Record<string, RouteSeoEntry> = {
     zh: {
       title: 'Role｜AI 角色三视图生成器与角色参考库（脸部·发型·姿势·服装）',
       description:
-        'Role 是免费 AI 角色参考库与 AI 角色三视图生成器。自由设置角色图的脸、发型、服装与 5 视角姿势，上传角色图或输入描述，一键生成人物三视图、表情表、姿势表和完整角色设定，收录 4,898 项参考素材并自带默认提示词。',
+        'Role 是免费 AI 角色参考库与 AI 角色三视图生成器。自由设置角色图的脸、发型、服装与 5 视角姿势，上传角色图或输入描述，一键生成人物三视图、表情表、姿势表和完整角色设定，收录 5,898 项参考素材并自带默认提示词。',
     },
     en: {
       title: 'Role | AI Character Turnaround Sheet Generator & Reference Library',
@@ -88,6 +88,36 @@ export const ROUTE_SEO: Record<string, RouteSeoEntry> = {
       title: 'คลังภาพบุคคล CC0 (ตั้งค่าใบหน้าและ 51 ทรงผม) | Role',
       description:
         'ภาพอ้างอิงใบหน้าและทรงผม 1,499 ภาพภายใต้ CC0 1.0 ใช้กำหนดใบหน้าและทรงผมตัวละครให้คงที่ทุกมุมมอง',
+    },
+  },
+  '/characters': {
+    path: '/characters',
+    zh: {
+      title: '原创角色卡库（1,000 张角色设定图）｜Role',
+      description: '按分类、画风和性别浏览 1,000 张原创角色卡。查看人物三视图、穿搭和配色，将角色带入合成台或用现有设定制作新卡。',
+    },
+    en: {
+      title: 'Original Character Cards | Role',
+      description: 'Search 1,000 original character sheets by category, style and gender. Preview outfits and palettes, then use a card in the studio.',
+    },
+    th: {
+      title: 'คลังการ์ดตัวละครต้นฉบับ | Role',
+      description: 'ค้นหาการ์ดตัวละครต้นฉบับ 1,000 ใบตามหมวดหมู่ สไตล์ และเพศ ดูชุดและจานสีแล้วส่งต่อไปยังสตูดิโอ',
+    },
+  },
+  '/character-studio': {
+    path: '/character-studio',
+    zh: {
+      title: '角色卡创作台（四种设定图版式）｜Role',
+      description: '选择套装参考卡、白底六格、灰棚四格或经典设定表，用文字设定或参考图制作角色卡。支持中英文提示词、下载和本地历史。',
+    },
+    en: {
+      title: 'Character Card Creator | Role',
+      description: 'Design character sheets in four layouts using text or image references. Edit bilingual prompts, download sheets and reuse past designs.',
+    },
+    th: {
+      title: 'สตูดิโอสร้างการ์ดตัวละคร | Role',
+      description: 'สร้างการ์ดตัวละครจากข้อความหรือรูปอ้างอิง เลือกได้ 4 รูปแบบ แก้ไขพรอมต์สองภาษา ดาวน์โหลดและใช้ผลลัพธ์ซ้ำได้',
     },
   },
   '/backgrounds': {

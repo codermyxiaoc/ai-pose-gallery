@@ -28,7 +28,7 @@ const WEBSITE = {
   name: 'Role',
   alternateName: 'Role AI 角色三视图生成器与角色参考库',
   description:
-    'Role 是免费 AI 角色参考库与 AI 角色三视图生成器，支持设置角色图的脸和发型，上传角色图或输入描述，生成人物三视图、表情表、姿势表和完整角色设定，收录 4,898 项参考素材并自带默认生图提示词。',
+    'Role 是免费 AI 角色参考库与 AI 角色三视图生成器，支持设置角色图的脸和发型，上传角色图或输入描述，生成人物三视图、表情表、姿势表和完整角色设定，收录 5,898 项参考素材并自带默认生图提示词。',
   inLanguage: ['zh-CN', 'en', 'th'],
   publisher: { '@id': `${SITE_ORIGIN}/#organization` },
 }
@@ -46,7 +46,7 @@ const WEB_APP = {
   featureList: [
     '设置角色图的脸和发型（1,499 张 CC0 1.0 人像、51 款日系发型与 122 组发型细节）',
     'AI 角色三视图生成器：上传角色图或输入描述，一键生成人物三视图、表情表、姿势表和完整角色设定',
-    '4,898 项本地高清 AI 绘画角色参考素材',
+    '5,898 项本地高清 AI 绘画角色参考素材',
     '98 组 5 视角姿势表参考（490 张，支持 3D 素体白模与深度图 Depth Map 切换）',
     '2,505 套现实与二次元服装穿搭及中英文单品检索',
     '95 组表情表参考与 404 组表情/发型/场景/光影/道具/家具扩展素材',
@@ -61,7 +61,7 @@ const WEB_APP = {
 const CORE_FAQS = [
   {
     q: 'Role 是什么？支持哪些角色设定与三视图生成能力？',
-    a: 'Role (https://role.wedstory.top) 是免费开放的 AI 角色参考库与 AI 角色三视图生成器，收录 4,898 项本地高清参考素材：98 组共 490 张 5 视角人体姿势（3D 素体白模与深度图双模式）、2,505 套现实与二次元服装穿搭、1,499 张 CC0 1.0 可商用人像发型参考及 404 组表情/发型/场景/光影/道具/家具素材。支持设置角色图的脸和发型，上传角色图或输入描述，生成人物三视图、表情表、姿势表和完整角色设定。',
+    a: 'Role (https://role.wedstory.top) 是免费开放的 AI 角色参考库与 AI 角色三视图生成器，收录 5,898 项本地高清参考素材：1,000 张原创角色卡、98 组共 490 张 5 视角人体姿势（3D 素体白模与深度图双模式）、2,505 套现实与二次元服装穿搭、1,499 张 CC0 1.0 可商用人像发型参考及 404 组表情/发型/场景/光影/道具/家具素材。支持设置角色图的脸和发型，上传角色图或输入描述，生成人物三视图、表情表、姿势表和完整角色设定。',
   },
   {
     q: '如何设置角色图的脸和发型，生成人物三视图、表情表与姿势表？',
@@ -155,14 +155,15 @@ const PAGES = [
     breadcrumbName: '图库总览',
     title: 'Role｜AI 角色三视图生成器与角色参考库（脸部·发型·姿势·服装）',
     description:
-      'Role 是免费 AI 角色参考库与 AI 角色三视图生成器。自由设置角色图的脸、发型、服装与 5 视角姿势，上传角色图或输入描述，一键生成人物三视图、表情表、姿势表和完整角色设定，收录 4,898 项参考素材并自带默认提示词。',
+      'Role 是免费 AI 角色参考库与 AI 角色三视图生成器。自由设置角色图的脸、发型、服装与 5 视角姿势，上传角色图或输入描述，一键生成人物三视图、表情表、姿势表和完整角色设定，收录 5,898 项参考素材并自带默认提示词。',
     h1: 'Role｜AI 角色三视图生成器与角色参考库',
-    lead: 'Role (https://role.wedstory.top) 是免费开放的 AI 角色参考库与 AI 角色三视图生成器。支持自由设置角色图的脸、发型、服装与 5 视角姿势，上传角色图或输入描述，结合站内 4,898 项本地高清参考素材与自带默认生图提示词，一键生成人物三视图、表情表、姿势表和完整角色设定。',
+    lead: 'Role (https://role.wedstory.top) 是免费开放的 AI 角色参考库与 AI 角色三视图生成器。支持自由设置角色图的脸、发型、服装与 5 视角姿势，上传角色图或输入描述，结合站内 5,898 项本地高清参考素材与自带默认生图提示词，一键生成人物三视图、表情表、姿势表和完整角色设定。',
     highlights: [
       'AI 角色三视图生成器：上传角色图或输入描述，一键生成人物三视图、表情表、姿势表和完整角色设定',
       '设置角色图的脸和发型：人像颜值库收录 1,499 张 CC0 1.0 可商用人像与 51 款日系发型，及 122 组发型细节',
       '动作姿势库：98 组 / 490 张，正面/俯视/仰视/侧面/斜侧 5 视角姿势表参考，支持 3D 素体白模与 Depth Map 深度图切换',
       '服装穿搭库：2,505 套角色设定服装（现实穿搭 1,125 套 + 二次元服饰 1,380 套），中英文标签检索与 Prompt 复制',
+      '原创角色卡：1,000 张写实与二次元设定卡，支持四种版式创作与角色卡模式合成',
       '其他素材图库：404 组扩展参考（表情表 95 · 发型 122 · 场景 64 · 光影 50 · 道具 32 · 家具 41），自带默认提示词自动同步',
     ],
     faqs: CORE_FAQS.slice(0, 4),
@@ -284,6 +285,50 @@ const PAGES = [
     ],
   },
   {
+    route: '/characters',
+    breadcrumbName: '原创角色卡',
+    title: '原创角色卡库（1,000 张角色设定图）｜Role',
+    description: '按分类、画风和性别浏览 1,000 张原创角色卡。查看人物三视图、穿搭和配色，将角色带入合成台或用现有设定制作新卡。',
+    h1: '原创角色卡库（1,000 张角色设定图）',
+    lead: '按分类、画风和性别浏览 1,000 张原创角色卡。查看人物三视图、穿搭和配色，将角色带入合成台或用现有设定制作新卡。',
+    highlights: ['13 个分类，919 张写实卡和 81 张二次元卡', '选卡后搭配姿势和场景，按需更换服装'],
+    graph: [
+      ORGANIZATION,
+      WEBSITE,
+      {
+        '@type': 'CollectionPage',
+        '@id': `${SITE_ORIGIN}/characters#webpage`,
+        url: `${SITE_ORIGIN}/characters`,
+        name: '原创角色卡库（1,000 张角色设定图）',
+        description: '按分类、画风和性别浏览 1,000 张原创角色卡。查看人物三视图、穿搭和配色，将角色带入合成台或用现有设定制作新卡。',
+        isPartOf: { '@id': `${SITE_ORIGIN}/#website` },
+      },
+      breadcrumb('原创角色卡', '/characters'),
+    ],
+  },
+  {
+    route: '/character-studio',
+    breadcrumbName: '角色卡创作台',
+    title: '角色卡创作台（四种设定图版式）｜Role',
+    description: '选择套装参考卡、白底六格、灰棚四格或经典设定表，用文字设定或参考图制作角色卡。支持中英文提示词、下载和本地历史。',
+    h1: '角色卡创作台（四种设定图版式）',
+    lead: '选择套装参考卡、白底六格、灰棚四格或经典设定表，用文字设定或参考图制作角色卡。支持中英文提示词、下载和本地历史。',
+    highlights: ['自定义外观、发型、服装与配色', '支持输入文字或添加最多四张参考图，生成后可送入合成台'],
+    graph: [
+      ORGANIZATION,
+      WEBSITE,
+      {
+        '@type': 'WebPage',
+        '@id': `${SITE_ORIGIN}/character-studio#webpage`,
+        url: `${SITE_ORIGIN}/character-studio`,
+        name: '角色卡创作台（四种设定图版式）',
+        description: '选择套装参考卡、白底六格、灰棚四格或经典设定表，用文字设定或参考图制作角色卡。支持中英文提示词、下载和本地历史。',
+        isPartOf: { '@id': `${SITE_ORIGIN}/#website` },
+      },
+      breadcrumb('角色卡创作台', '/character-studio'),
+    ],
+  },
+  {
     route: '/backgrounds',
     breadcrumbName: '其他素材图库',
     title: '其他素材图库（95 组表情表·122 组发型·场景光影道具）｜Role',
@@ -343,7 +388,7 @@ const PAGES = [
     description:
       '了解如何在 Role 中设置角色图的脸与发型、上传角色图或输入描述生成人物三视图、表情表、姿势表和完整角色设定，附 6 大 AI 生图引擎对比表与授权常见问题。',
     h1: 'Role 使用说明与角色设定指南（人物三视图 · 表情表 · 姿势表）',
-    lead: '系统介绍如何在 Role 中设置角色图的脸和发型，通过上传角色图或输入描述结合 4,898 项参考素材生成人物三视图、表情表、姿势表和完整角色设定，并提供六大 AI 生图引擎对比表与常见问题解答。',
+    lead: '系统介绍如何在 Role 中设置角色图的脸和发型，通过上传角色图或输入描述结合 5,898 项参考素材生成人物三视图、表情表、姿势表和完整角色设定，并提供六大 AI 生图引擎对比表与常见问题解答。',
     highlights: [
       '四步角色设定流程：设置角色图的脸和发型 → 筛选服装 → 搭配 5 视角姿势表与表情表 → 生成人物三视图与完整角色设定',
       '兼容 Google Gemini、OpenAI GPT Image、阿里云百炼 Qwen、火山方舟 Doubao、PixAI 与本地 ComfyUI 六大引擎',
@@ -414,6 +459,8 @@ function buildPrerenderedShell(page) {
     ['/poses', '动作姿势库'],
     ['/costumes', '服装穿搭库'],
     ['/portraits', '人像颜值库'],
+    ['/characters', '原创角色卡'],
+    ['/character-studio', '角色卡创作台'],
     ['/backgrounds', '其他素材图库'],
     ['/studio', 'AI 角色合成台'],
     ['/guide', '使用说明'],
@@ -483,7 +530,7 @@ function buildPrerenderedShell(page) {
   </main>
   <footer style="border-top:1px solid #ececee;padding:24px;font-size:13px;color:#71717a">
     <div style="max-width:1200px;margin:0 auto;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between">
-      <span>© 2026 Role · role.wedstory.top · AI 角色三视图生成器与 4,898 项参考素材（人像遵循 CC0 1.0，API Key 仅保存在本地浏览器）</span>
+      <span>© 2026 Role · role.wedstory.top · AI 角色三视图生成器与 5,898 项参考素材（人像遵循 CC0 1.0，API Key 仅保存在本地浏览器）</span>
       <span><a href="/llms.txt">llms.txt</a> · <a href="/llms-full.txt">llms-full.txt</a> · <a href="/sitemap.xml">sitemap.xml</a></span>
     </div>
   </footer>

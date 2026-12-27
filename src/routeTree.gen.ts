@@ -11,6 +11,8 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as BackgroundsRouteImport } from './routes/backgrounds'
+import { Route as CharacterStudioRouteImport } from './routes/character-studio'
+import { Route as CharactersRouteImport } from './routes/characters'
 import { Route as CostumesRouteImport } from './routes/costumes'
 import { Route as GuideRouteImport } from './routes/guide'
 import { Route as PortraitsRouteImport } from './routes/portraits'
@@ -26,6 +28,16 @@ const IndexRoute = IndexRouteImport.update({
 const BackgroundsRoute = BackgroundsRouteImport.update({
   id: '/backgrounds',
   path: '/backgrounds',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CharacterStudioRoute = CharacterStudioRouteImport.update({
+  id: '/character-studio',
+  path: '/character-studio',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CharactersRoute = CharactersRouteImport.update({
+  id: '/characters',
+  path: '/characters',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CostumesRoute = CostumesRouteImport.update({
@@ -62,6 +74,8 @@ const StudioRoute = StudioRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/backgrounds': typeof BackgroundsRoute
+  '/character-studio': typeof CharacterStudioRoute
+  '/characters': typeof CharactersRoute
   '/costumes': typeof CostumesRoute
   '/guide': typeof GuideRoute
   '/portraits': typeof PortraitsRoute
@@ -72,6 +86,8 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/backgrounds': typeof BackgroundsRoute
+  '/character-studio': typeof CharacterStudioRoute
+  '/characters': typeof CharactersRoute
   '/costumes': typeof CostumesRoute
   '/guide': typeof GuideRoute
   '/portraits': typeof PortraitsRoute
@@ -83,6 +99,8 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/backgrounds': typeof BackgroundsRoute
+  '/character-studio': typeof CharacterStudioRoute
+  '/characters': typeof CharactersRoute
   '/costumes': typeof CostumesRoute
   '/guide': typeof GuideRoute
   '/portraits': typeof PortraitsRoute
@@ -95,6 +113,8 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/backgrounds'
+    | '/character-studio'
+    | '/characters'
     | '/costumes'
     | '/guide'
     | '/portraits'
@@ -105,6 +125,8 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/backgrounds'
+    | '/character-studio'
+    | '/characters'
     | '/costumes'
     | '/guide'
     | '/portraits'
@@ -115,6 +137,8 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/backgrounds'
+    | '/character-studio'
+    | '/characters'
     | '/costumes'
     | '/guide'
     | '/portraits'
@@ -126,6 +150,8 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BackgroundsRoute: typeof BackgroundsRoute
+  CharacterStudioRoute: typeof CharacterStudioRoute
+  CharactersRoute: typeof CharactersRoute
   CostumesRoute: typeof CostumesRoute
   GuideRoute: typeof GuideRoute
   PortraitsRoute: typeof PortraitsRoute
@@ -148,6 +174,20 @@ declare module '@tanstack/react-router' {
       path: '/backgrounds'
       fullPath: '/backgrounds'
       preLoaderRoute: typeof BackgroundsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/character-studio': {
+      id: '/character-studio'
+      path: '/character-studio'
+      fullPath: '/character-studio'
+      preLoaderRoute: typeof CharacterStudioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/characters': {
+      id: '/characters'
+      path: '/characters'
+      fullPath: '/characters'
+      preLoaderRoute: typeof CharactersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/costumes': {
@@ -198,6 +238,8 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BackgroundsRoute: BackgroundsRoute,
+  CharacterStudioRoute: CharacterStudioRoute,
+  CharactersRoute: CharactersRoute,
   CostumesRoute: CostumesRoute,
   GuideRoute: GuideRoute,
   PortraitsRoute: PortraitsRoute,

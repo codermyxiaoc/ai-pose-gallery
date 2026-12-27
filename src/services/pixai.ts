@@ -1,5 +1,5 @@
 import type { ApiConfig, PixAiParams, RecipeState } from '@/types/gallery'
-import { poseImagePath, referenceImageUrl } from '@/lib/recipeImages'
+import { effectiveRecipe, poseImagePath, referenceImageUrl } from '@/lib/recipeImages'
 import type { GenerationProgress } from './aiGenerator'
 
 export const PIXAI_MODEL = '2024383379556065549'
@@ -44,7 +44,17 @@ export function pixAiBaseUrl(value: string) {
   if (base !== PIXAI_BASE_URL) throw new Error('[PixAI] 首版仅支持官方地址 https://api.pixai.art')
   return base
 }
-export function pixAiSources(recipe: RecipeState): [string, string, string] {
+export function pixAiSources(input: RecipeState): [string, string] | [string, string, string] {
+  const recipe = effectiveRecipe(input)
+  if (recipe.mode === 'character') {
+    if (!recipe.character || !recipe.pose) throw new Error('[PixAI] 角色卡模式需要角色卡与姿势各一张')
+    if (recipe.background || recipe.extraImages?.length) throw new Error('[PixAI] 角色卡模式仅支持角色卡、可选换装与姿势，请移除背景及附加参考图')
+    const card = recipe.character.原图 || recipe.character.缩略图
+    const pose = poseImagePath(recipe.pose)
+    return recipe.costume
+      ? [card, recipe.costume.预览图 || recipe.costume.原图 || recipe.costume.缩略图, pose]
+      : [card, pose]
+  }
   if (recipe.background) throw new Error('PixAI 仅接收人像、服装和姿势。请移除背景，或切换生成服务。')
   if (!recipe.portrait || !recipe.costume || !recipe.pose) throw new Error('[PixAI] 请补齐人像、服装、姿势三张参考图')
   if (recipe.extraImages?.length) throw new Error('[PixAI] 最多支持三图，请先移除附加参考图')
@@ -55,7 +65,7 @@ export function pixAiSources(recipe: RecipeState): [string, string, string] {
 export function pixAiPayload(prompt: string, params: PixAiParams, mediaIds: string[], model = PIXAI_MODEL) {
   if (!PIXAI_MODELS.some((entry) => entry.value === model)) throw new Error('[PixAI] 请选择 Tsubaki.3 或 Tsubaki.3 Flash')
   if (!prompt.trim() || prompt.length > 10000) throw new Error('[PixAI] 提示词须为 1–10000 字符')
-  if (mediaIds.length !== 3 || mediaIds.some((id) => !id)) throw new Error('[PixAI] 必须按人像、服装、姿势上传三图')
+  if (![2, 3].includes(mediaIds.length) || mediaIds.some((id) => !id)) throw new Error('[PixAI] 请上传两张或三张有效的参考图')
   if (model === PIXAI_FLASH_MODEL && params.mode !== 'default') throw new Error('[PixAI] Flash 请使用模型默认模式')
   if (params.negativePrompt.length > 4096) throw new Error('[PixAI] 负向提示词不能超过 4096 字符')
   if (params.seed !== undefined && !Number.isSafeInteger(params.seed)) throw new Error('[PixAI] Seed 必须为安全整数')
@@ -204,11 +214,14 @@ export async function generateWithPixAi(params: {
   const baseUrl = pixAiBaseUrl(config.providers.pixai.baseUrl)
   const sources = pixAiSources(params.recipe)
   // Validate parameters before spending upload calls.
-  pixAiPayload(params.prompt, config.pixaiParams, ['check', 'check', 'check'], config.providers.pixai.model)
+  pixAiPayload(params.prompt, config.pixaiParams, sources.map(() => 'check'), config.providers.pixai.model)
+  const labels = params.recipe.mode === 'character'
+    ? (sources.length === 2 ? ['角色卡', '姿势'] : ['角色卡', '服装', '姿势'])
+    : ['人像', '服装', '姿势']
   const mediaIds: string[] = []
   for (const [index, source] of sources.entries()) {
-    const label = ['人像', '服装', '姿势'][index]
-    onProgress?.({ stage: 'upload', message: `正在上传第 ${index + 1}/3 张：${label}…` })
+    const label = labels[index]
+    onProgress?.({ stage: 'upload', message: `正在上传第 ${index + 1}/${sources.length} 张：${label}…` })
     const blob = await preparePixAiImage(source, label, signal)
     const media = await request(baseUrl, '/v1/media/upload', config.providers.pixai.apiKey, config.useProxy, {
       method: 'POST', headers: { 'Content-Type': blob.type }, body: blob, signal,

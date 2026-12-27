@@ -9,7 +9,7 @@
  */
 
 const BASE = (process.argv[2] || 'https://role.wedstory.top').replace(/\/$/, '')
-const ROUTES = ['/', '/poses', '/costumes', '/portraits', '/backgrounds', '/studio', '/guide', '/settings']
+const ROUTES = ['/', '/poses', '/costumes', '/portraits', '/characters', '/character-studio', '/backgrounds', '/studio', '/guide', '/settings']
 const AI_BOTS = [
   'GPTBot',
   'OAI-SearchBot',
@@ -84,7 +84,7 @@ async function run() {
   add('AI Discovery', 3, '/llms-full.txt comprehensive reference available', llmsFullOk, `HTTP ${llmsFull.status}, ${llmsFull.text.length} bytes`)
   const sitemap = await fetchRaw('/sitemap.xml')
   const sitemapUrls = [...sitemap.text.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1].trim())
-  add('AI Discovery', 4, '/sitemap.xml lists all 8 canonical routes', sitemap.status === 200 && sitemapUrls.length >= ROUTES.length && sitemapUrls.every((u) => u.startsWith(BASE)), `${sitemapUrls.length} URLs`)
+  add('AI Discovery', 4, '/sitemap.xml lists all 10 canonical routes', sitemap.status === 200 && sitemapUrls.length >= ROUTES.length && sitemapUrls.every((u) => u.startsWith(BASE)), `${sitemapUrls.length} URLs`)
   const manifest = await fetchRaw('/site.webmanifest')
   let manifestJsonOk = false
   try {
@@ -97,7 +97,7 @@ async function run() {
   // 3. Per-Route Prerendered HTML & Meta Hygiene (25 pts)
   const routeResults = await Promise.all(ROUTES.map((r) => fetchRaw(r)))
   const all200 = routeResults.every((r) => r.status === 200)
-  add('Prerender & Meta', 6, 'All 8 routes return 200 OK (no 301 slash redirect loops)', all200, routeResults.map((r) => `${new URL(r.url).pathname}:${r.status}`).join(', '))
+  add('Prerender & Meta', 6, 'All 10 routes return 200 OK (no 301 slash redirect loops)', all200, routeResults.map((r) => `${new URL(r.url).pathname}:${r.status}`).join(', '))
 
   const titles = new Set()
   const descriptions = new Set()
@@ -127,13 +127,13 @@ async function run() {
     ld.types.forEach((t) => allSchemaTypes.add(t))
   }
 
-  add('Prerender & Meta', 5, 'Unique <title> across all 8 routes', titles.size === ROUTES.length, `${titles.size}/${ROUTES.length} unique`)
-  add('Prerender & Meta', 4, 'Unique <meta description> across all 8 routes', descriptions.size === ROUTES.length, `${descriptions.size}/${ROUTES.length} unique`)
+  add('Prerender & Meta', 5, 'Unique <title> across all 10 routes', titles.size === ROUTES.length, `${titles.size}/${ROUTES.length} unique`)
+  add('Prerender & Meta', 4, 'Unique <meta description> across all 10 routes', descriptions.size === ROUTES.length, `${descriptions.size}/${ROUTES.length} unique`)
   add('Prerender & Meta', 5, 'Exact route-level canonical URLs & zero stale domain', canonicalOk === ROUTES.length && noStaleDomain, `canonical=${canonicalOk}/${ROUTES.length}, staleDomain=${!noStaleDomain}`)
   add('Prerender & Meta', 5, 'Non-empty raw HTML (<main>, <h1>, <footer>) for non-JS crawlers', nonEmptyRoot === ROUTES.length && hasFooter === ROUTES.length, `main+h1=${nonEmptyRoot}/${ROUTES.length}, footer=${hasFooter}/${ROUTES.length}`)
 
   // 4. Schema.org Structured Data (15 pts)
-  add('Structured Data', 6, 'Valid JSON-LD on all 8 routes', schemaValidRoutes === ROUTES.length, `${schemaValidRoutes}/${ROUTES.length} routes`)
+  add('Structured Data', 6, 'Valid JSON-LD on all 10 routes', schemaValidRoutes === ROUTES.length, `${schemaValidRoutes}/${ROUTES.length} routes`)
   const requiredSchemas = ['Organization', 'WebSite', 'WebApplication', 'CollectionPage', 'Dataset', 'FAQPage', 'HowTo', 'BreadcrumbList']
   const foundSchemas = requiredSchemas.filter((s) => allSchemaTypes.has(s))
   add('Structured Data', 9, 'Rich Schema.org entity graph coverage (8 types)', foundSchemas.length === requiredSchemas.length, `${foundSchemas.length}/${requiredSchemas.length}: ${foundSchemas.join(', ')}`)
@@ -141,8 +141,8 @@ async function run() {
   // 5. GEO Citability & E-E-A-T (20 pts)
   const homeHtml = routeResults[0].text
   const guideHtml = routeResults[ROUTES.indexOf('/guide')].text
-  const hasStats = ['4,898', '98', '490', '2,505', '1,499', '404'].every((n) => homeHtml.includes(n) && llmsFull.text.includes(n))
-  add('GEO Citability', 6, 'Verified catalog statistics across HTML & llms-full.txt', hasStats, hasStats ? '4,898 / 98 / 490 / 2,505 / 1,499 / 404 verified' : 'missing numbers')
+  const hasStats = ['5,898', '1,000', '98', '490', '2,505', '1,499', '404'].every((n) => homeHtml.includes(n) && llmsFull.text.includes(n))
+  add('GEO Citability', 6, 'Verified catalog statistics across HTML & llms-full.txt', hasStats, hasStats ? '5,898 / 1,000 / 98 / 490 / 2,505 / 1,499 / 404 verified' : 'missing numbers')
   const hasTable = guideHtml.includes('<table') && llmsFull.text.includes('| :--- |') && llmsFull.text.includes('Google Gemini')
   add('GEO Citability', 5, 'Structured comparison tables for LLM extraction (/guide & llms-full.txt)', hasTable, hasTable ? 'HTML + Markdown tables present' : 'missing table')
   const hasFaqBlocks = homeHtml.includes('FAQPage') && guideHtml.includes('常见问题')

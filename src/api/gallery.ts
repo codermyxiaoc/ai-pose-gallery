@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import { CATALOG_REVISION, catalogUrl } from './catalogUrl'
 import { isAvailableCostume, isAvailablePose } from '@/lib/recipeImages'
-import type { CostumeItem, PortraitItem, PoseGroup, PoseItem } from '@/types/gallery'
+import type { CharacterCardItem, CostumeItem, PortraitItem, PoseGroup, PoseItem } from '@/types/gallery'
 
 export const ANGLES = ['正面', '俯视', '仰视', '侧面', '斜侧'] as const
 
@@ -53,6 +53,16 @@ export function buildPoseGroups(items: PoseItem[]): { items: PoseItem[]; groups:
 
   return { items, groups, lines }
 }
+
+export const charactersQuery = queryOptions({
+  queryKey: ['gallery', 'characters', CATALOG_REVISION],
+  staleTime: Infinity,
+  queryFn: async () => {
+    const res = await fetch(catalogUrl('character-zh.json'))
+    if (!res.ok) throw new Error(`加载角色卡数据失败: HTTP ${res.status}`)
+    return (await res.json()) as CharacterCardItem[]
+  },
+})
 
 export const posesQuery = queryOptions({
   queryKey: ['gallery', 'poses', CATALOG_REVISION],

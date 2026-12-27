@@ -123,6 +123,7 @@ function CostumeThumbnail({
 function CostumesPage() {
   const { data: costumes } = useSuspenseQuery(costumesQuery)
   const { recipe, toggleCostume } = useStudio()
+  const selectedCostume = recipe.mode === 'character' ? recipe.characterCostume : recipe.costume
 
   const [source, setSource] = useState('all')
   const [view, setView] = useState({ itemId: '', id: 'front' })
@@ -368,7 +369,7 @@ function CostumesPage() {
       ) : (
         <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
           {filtered.slice(0, shown).map((item, idx) => {
-            const picked = recipe.costume?.id === item.id
+            const picked = selectedCostume?.id === item.id
             return (
               <article key={item.id} className="group flex min-w-0 flex-col">
                 <CostumeThumbnail
@@ -424,8 +425,8 @@ function CostumesPage() {
         <DialogContent className="max-h-[90dvh] w-[95vw] max-w-4xl overflow-y-auto rounded-2xl border-border/80 bg-card p-0 sm:max-w-4xl">
           {currentItem && viewerIndex !== null && (() => {
             const picked =
-              recipe.costume?.id === currentItem.id &&
-              (recipe.costume.selectedView || 'front') === (currentItem.selectedView || 'front')
+              selectedCostume?.id === currentItem.id &&
+              (selectedCostume.selectedView || 'front') === (currentItem.selectedView || 'front')
             return (
               <div className="grid md:grid-cols-[1fr_320px]">
                 <div className="relative flex max-h-[78dvh] min-h-[min(380px,65dvh)] items-center justify-center bg-media p-4">

@@ -13,11 +13,13 @@ const GALLERY_LINKS = [
   { to: '/poses' as const, label: '动作姿势库' },
   { to: '/costumes' as const, label: '服装穿搭库' },
   { to: '/portraits' as const, label: '人像颜值库' },
+  { to: '/characters' as const, label: '原创角色卡' },
   { to: '/backgrounds' as const, label: '其他素材图库' },
 ]
 
 const WORKFLOW_LINKS = [
   { to: '/studio' as const, label: 'AI 角色合成台' },
+  { to: '/character-studio' as const, label: '角色卡创作台' },
   { to: '/settings' as const, label: 'API 接口配置' },
   { to: '/guide' as const, label: '使用说明' },
 ]
@@ -53,7 +55,7 @@ export function AppFooter() {
 
             <p className="max-w-lg text-xs leading-relaxed text-muted-foreground">
               {t(
-                'Role 是免费开放的 AI 角色参考库与 AI 角色三视图生成器。支持自由设置角色图的脸、发型、服装与 5 视角姿势，上传角色图或输入描述，一键生成人物三视图、表情表、姿势表和完整角色设定，收录 4,898 项参考素材并自带默认生图提示词。'
+                'Role 是免费开放的 AI 角色参考库与 AI 角色三视图生成器。支持自由设置角色图的脸、发型、服装与 5 视角姿势，上传角色图或输入描述，一键生成人物三视图、表情表、姿势表和完整角色设定，收录 5,898 项参考素材并自带默认生图提示词。'
               )}
             </p>
 
@@ -65,7 +67,7 @@ export function AppFooter() {
                 {t('人物三视图 · 表情表 · 姿势表')}
               </span>
               <span className="inline-flex items-center rounded-full bg-surface px-2.5 py-1 text-[11px] font-medium text-foreground/85">
-                {t('4,898 项参考素材')}
+                {t('5,898 项参考素材')}
               </span>
               <span className="inline-flex items-center rounded-full bg-surface px-2.5 py-1 text-[11px] font-medium text-foreground/85">
                 {t('自带默认生图提示词')}

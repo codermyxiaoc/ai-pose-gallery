@@ -1,4 +1,12 @@
-import type { CostumeItem, PortraitItem, PoseItem, RecipeState } from '@/types/gallery'
+import type { CharacterCardItem, CostumeItem, PortraitItem, PoseItem, RecipeState } from '@/types/gallery'
+
+/** Only active references belong in prompts, uploads, and generation history. */
+export function effectiveRecipe(recipe: RecipeState): RecipeState {
+  if (recipe.mode === 'character') {
+    return { ...recipe, portrait: null, costume: recipe.characterCostume ?? null }
+  }
+  return { ...recipe, character: null, characterCostume: null }
+}
 
 export function referenceImageUrl(src: string): string {
   return /^(data:|blob:|https?:\/\/|\/)/i.test(src) ? src : `/${src}`
@@ -38,7 +46,11 @@ export function uploadedReferences(name: string, url: string, width: number, hei
   const pose: PoseItem = {
     ...base, 体系: '上传', 姿势编号: '', 分类: '上传', 姿势名称: name, 角度: '',
   }
-  return { portrait, costume, pose }
+  const character: CharacterCardItem = {
+    ...base, 姓名: name, 性别: '', 年龄: '', 身高: '', 画风: '自定义', 分类: '上传',
+    发型: '', 标题: name, 标签: [], 穿搭摘要: '', 色卡: [], 宽: width, 高: height, 字节数: bytes,
+  }
+  return { portrait, costume, pose, character }
 }
 
 // Also used when loading cached catalogs and recipes saved before these categories were removed.
@@ -53,6 +65,11 @@ export function isAvailableCostume(item: CostumeItem): boolean {
 
 export function restoreRecipe(saved?: Partial<RecipeState> | null): RecipeState {
   return {
+    ...(saved?.mode !== undefined && { mode: saved.mode === 'character' ? 'character' : 'mix' }),
+    ...(saved?.character !== undefined && { character: saved.character }),
+    ...(saved?.characterCostume !== undefined && {
+      characterCostume: saved.characterCostume && isAvailableCostume(saved.characterCostume) ? saved.characterCostume : null,
+    }),
     portrait: saved?.portrait ?? null,
     costume: saved?.costume && isAvailableCostume(saved.costume) ? saved.costume : null,
     pose: saved?.pose && isAvailablePose(saved.pose) ? saved.pose : null,
@@ -65,6 +82,9 @@ export function restoreRecipe(saved?: Partial<RecipeState> | null): RecipeState 
 
 export function recipeBackup(recipe: RecipeState): RecipeState {
   return {
+    mode: recipe.mode,
+    character: recipe.character?.source === 'upload' ? null : recipe.character,
+    characterCostume: recipe.characterCostume?.source === 'upload' ? null : recipe.characterCostume,
     portrait: recipe.portrait?.source === 'upload' ? null : recipe.portrait,
     costume: recipe.costume?.source === 'upload' ? null : recipe.costume,
     pose: recipe.pose?.source === 'upload' ? null : recipe.pose,

@@ -233,7 +233,7 @@ function PortraitsPage() {
       ) : (
         <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
           {filtered.slice(0, shown).map((item, idx) => {
-            const picked = recipe.portrait?.id === item.id
+            const picked = recipe.mode !== 'character' && recipe.portrait?.id === item.id
             return (
               <article key={item.id} className="group flex min-w-0 flex-col">
                 <div
@@ -309,7 +309,7 @@ function PortraitsPage() {
       <Dialog open={viewerIndex !== null} onOpenChange={(o) => !o && setViewerIndex(null)}>
         <DialogContent className="max-h-[90dvh] w-[95vw] max-w-4xl overflow-y-auto rounded-2xl border-border/80 bg-card p-0 sm:max-w-4xl">
           {currentItem && viewerIndex !== null && (() => {
-            const picked = recipe.portrait?.id === currentItem.id
+            const picked = recipe.mode !== 'character' && recipe.portrait?.id === currentItem.id
             return (
               <div className="grid md:grid-cols-[1fr_320px]">
                 <div className="relative flex max-h-[78dvh] min-h-[min(380px,65dvh)] items-center justify-center bg-media p-4">

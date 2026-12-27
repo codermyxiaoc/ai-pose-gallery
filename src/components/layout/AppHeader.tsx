@@ -1,8 +1,10 @@
 import { Link, useLocation } from '@tanstack/react-router'
-import { useQueryClient } from '@tanstack/react-query'
+import { useRandomRecipe } from '@/hooks/useRandomRecipe'
 import {
   BookOpenIcon,
   DicesIcon,
+  IdCardIcon,
+  PencilRulerIcon,
   KeyRoundIcon,
   LayersIcon,
   LayoutDashboardIcon,
@@ -14,7 +16,6 @@ import {
   UserRoundIcon,
 } from 'lucide-react'
 import { useState } from 'react'
-import { costumesQuery, portraitsQuery, posesQuery } from '@/api/gallery'
 import { LanguageMenu } from '@/components/common/LanguageSwitch'
 import { ThemeToggle } from '@/components/theme/ThemeToggle'
 import { Button } from '@/components/ui/button'
@@ -27,8 +28,9 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { t } from '@/i18n'
+import { t, useLang } from '@/i18n'
 import { cn } from '@/lib/utils'
+import { recipeSummary } from '@/lib/recipeSummary'
 import { useStudio } from '@/store/studioStore'
 import { navGroups } from './nav'
 
@@ -37,31 +39,17 @@ const PRIMARY_TABS = [
   { title: '动作姿势库', to: '/poses' as const, icon: PersonStandingIcon },
   { title: '服装穿搭库', to: '/costumes' as const, icon: ShirtIcon },
   { title: '人像颜值库', to: '/portraits' as const, icon: UserRoundIcon },
+  { title: '原创角色卡', to: '/characters' as const, icon: IdCardIcon },
   { title: '其他素材图库', to: '/backgrounds' as const, icon: PanelsTopLeftIcon },
 ]
 
 export function AppHeader() {
   const pathname = useLocation({ select: (l) => l.pathname.replace(/\/$/, '') || '/' })
-  const { recipe, randomizeRecipe } = useStudio()
-  const qc = useQueryClient()
+  const { recipe, apiConfig } = useStudio()
+  const handleRandom = useRandomRecipe()
+  const compactActions = useLang() !== 'zh'
+  const { count: selectedCount } = recipeSummary(recipe, apiConfig)
   const [mobileOpen, setMobileOpen] = useState(false)
-
-  const selectedCount =
-    [recipe.portrait, recipe.costume, recipe.pose, recipe.background].filter(Boolean).length +
-    (recipe.extraImages?.length || 0)
-
-  const handleRandom = async () => {
-    const [posesRes, costumes, portraits] = await Promise.all([
-      qc.ensureQueryData(posesQuery),
-      qc.ensureQueryData(costumesQuery),
-      qc.ensureQueryData(portraitsQuery),
-    ])
-    randomizeRecipe({
-      poses: posesRes.items,
-      costumes,
-      portraits,
-    })
-  }
 
   return (
     <header className="@container/header sticky top-0 z-40 h-16 shrink-0 border-b border-border/70 bg-background/85 backdrop-blur-xl transition-colors sm:h-[70px]">
@@ -72,7 +60,7 @@ export function AppHeader() {
             <Button
               variant="ghost"
               size="icon"
-              className="-ml-1.5 rounded-full lg:hidden"
+              className="-ml-1.5 rounded-full xl:hidden"
               aria-label={t('图库总览')}
             >
               <MenuIcon className="size-5" />
@@ -161,12 +149,12 @@ export function AppHeader() {
           </span>
           <span className="flex items-baseline gap-2">
             <span className="text-[16px] font-bold tracking-tight sm:text-[18px]">Role</span>
-            <span className="hidden text-xs font-medium text-muted-foreground xl:inline">{t('AI 角色参考库')}</span>
+            <span className="hidden text-xs font-medium text-muted-foreground min-[1750px]:inline">{t('AI 角色参考库')}</span>
           </span>
         </Link>
 
         {/* Primary Horizontal Navigation (Desktop) */}
-        <nav aria-label={t('角色参考图库')} className="no-scrollbar ml-1 hidden min-w-0 flex-1 items-center gap-0.5 overflow-x-auto lg:flex xl:ml-2 xl:gap-1">
+        <nav aria-label={t('角色参考图库')} className="no-scrollbar ml-1 hidden min-w-0 flex-1 items-center gap-0.5 overflow-x-auto xl:flex xl:ml-2 xl:gap-1">
           {PRIMARY_TABS.map((item) => {
             const active = pathname === item.to
             return (
@@ -176,13 +164,13 @@ export function AppHeader() {
                 activeOptions={{ exact: true }}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium transition-all xl:px-3.5 xl:text-[13.5px]',
+                  'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium transition-all 2xl:px-3.5 2xl:text-[13.5px]',
                   active
                     ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
                     : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                 )}
               >
-                <item.icon className="size-3.5 shrink-0" />
+                <item.icon className={cn('size-3.5 shrink-0', compactActions && 'max-[1380px]:hidden')} />
                 <span className="whitespace-nowrap">{t(item.title)}</span>
               </Link>
             )
@@ -191,6 +179,16 @@ export function AppHeader() {
 
         {/* Right Utility Actions */}
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          <Link
+            to="/character-studio"
+            aria-label={t('角色卡创作台')}
+            title={t('角色卡创作台')}
+            aria-current={pathname === '/character-studio' ? 'page' : undefined}
+            className="hidden h-9 items-center gap-1.5 rounded-full border border-border px-2.5 text-xs font-semibold transition min-[375px]:inline-flex hover:bg-muted aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
+          >
+            <PencilRulerIcon className="size-3.5" />
+            <span className={compactActions ? 'hidden min-[1750px]:inline' : 'hidden min-[1380px]:inline'}>{t('制作角色卡')}</span>
+          </Link>
           <Link
             to="/studio"
             aria-label={t('AI 合成台，已选 {n} 项参考图', { n: selectedCount })}
@@ -212,10 +210,12 @@ export function AppHeader() {
           <button
             type="button"
             onClick={handleRandom}
+            aria-label={t('随机捏人')}
+            title={t('随机捏人')}
             className="hidden h-9 items-center gap-1.5 rounded-full bg-brand px-3.5 text-xs font-semibold text-brand-foreground shadow-xs transition hover:bg-brand-hover active:scale-[0.98] sm:inline-flex"
           >
             <DicesIcon className="size-3.5" />
-            <span>{t('随机捏人')}</span>
+            <span className={compactActions ? 'xl:hidden min-[1750px]:inline' : undefined}>{t('随机捏人')}</span>
           </button>
 
           <Tooltip>

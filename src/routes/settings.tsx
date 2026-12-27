@@ -236,11 +236,11 @@ function SettingsPage() {
       </Section>
 
       {pid === 'comfyui' && (
-        <p className="text-xs text-muted-foreground">{t('模型由工作流决定。请返回合成台导入工作流，并设置人像、服装和姿势节点。')}</p>
+        <p className="text-xs text-muted-foreground">{t('模型由工作流决定。在合成台导入工作流，绑定人像或角色卡、服装和姿势节点。')}</p>
       )}
 
       {/* 全局传输设置 */}
-      {pid === 'pixai' && <p className="text-xs text-muted-foreground">{t('支持 Tsubaki.3 和 Tsubaki.3 Flash，每次输出一张。人像、服装、姿势各一图，按原始图片上传；默认启用本站代理。Key 随请求发送到本站代理与 PixAI，请仅在可信部署上使用。')}</p>}
+      {pid === 'pixai' && <p className="text-xs text-muted-foreground">{t('支持 Tsubaki.3 和 Tsubaki.3 Flash，每次输出一张。自由组合上传人像、服装和姿势原图。角色卡模式上传角色卡和姿势原图，可选换装。默认启用本站代理，Key 随请求发送到本站代理与 PixAI，请仅在可信部署上使用。')}</p>}
       {pid !== 'comfyui' && (
         <Section title={t('全局请求选项')}>
           {pid !== 'pixai' && (
